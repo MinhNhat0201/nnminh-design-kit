@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.10 · 2026-12-01
+From QC feedback on a Wireflow board: pin numbers covered the text under them, so QC could not check that content. Behaviour change: pins move off the screenshot; layer structure of a screen card unchanged except a new `Pins` layer.
+
+Wireflow
+- `skills/wireflow/assets/wireflow-lib.js` `drawMarks`: each pin number sits in a gutter beside the image (left or right, the side nearer the element), joined by a thin leader line to an 8 px hollow ring on the element; numbers on one side are pushed apart so they never overlap. Pins, leader lines, rings and click rings go into one `Pins` layer inside the image frame, so QC can hide them to read the whole screen. The screen card gets 32 px padding on both sides for the gutter; the image frame no longer clips its children (the image fill keeps its own bounds). `clearMarks` also removes the `Pins` layer, and `redraw.js` / `update` bring boards built before this version to the new marks.
+- `scripts/figma_mock.js` keeps position, size, card padding and `clipsContent`; `figma_wireflow.py --selftest` checks that pin numbers lie outside the image, do not overlap, and that the card has the gutter.
+
 ## 0.12.9 · 2026-11-26
 Ideas taken from a public design-review skill (two modes stated up front, checklists per screen type, outside content treated as material, a plain reviewing voice). The checklists are written for the kit, not copied. No script changes; behaviour changes only in how `review` picks its work and writes its report.
 

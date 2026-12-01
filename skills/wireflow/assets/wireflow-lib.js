@@ -37,30 +37,53 @@ async function linkButton(label, url, name, big) {
 
 const imageNodeIds = [], imageScreens = [], made = {};
 let edges = 0;
-// pins (numbered dots) and click rings of one screen inside its image frame; also used by the redraw code
-// (figma_wireflow.py redrawjs) after an image is replaced, so both draw the same marks. Returns the number of marks.
+// pins and click rings of one screen, in one 'Pins' layer inside its image frame (hide that layer to read the screen);
+// also used by the redraw code (figma_wireflow.py redrawjs) after an image is replaced, so both draw the same marks.
+// A pin number never covers the screen: it sits in the gutter left or right of the image (the side nearer the
+// element), with a thin leader line to a small hollow ring on the element. Numbers on one side are pushed apart so
+// they never overlap. Click rings stay on the image (hollow). Returns the number of marks (pins + rings).
+const G = 32; // gutter for pin numbers on each side of an image (card padding)
 function clearMarks(img) { let k = 0;
   for (const c of [...img.children]) if (c.type === 'ELLIPSE' || c.type === 'TEXT' || /^(Pin|Click ring)/.test(c.name)) { c.remove(); k++; }
   return k; }
+function leader(x1, y1, x2, y2, name) { // thin line from the pin number to the element, as an SVG node
+  const mx = Math.min(x1, x2), my = Math.min(y1, y2), lw = Math.max(1, Math.abs(x2 - x1)), lh = Math.max(1, Math.abs(y2 - y1));
+  const l = figma.createNodeFromSvg('<svg width="' + lw + '" height="' + lh + '" viewBox="0 0 ' + lw + ' ' + lh + '" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M' + (x1 - mx) + ' ' + (y1 - my) + 'L' + (x2 - mx) + ' ' + (y2 - my) + '" stroke="' + hex(C.accent) + '" stroke-opacity="0.8" stroke-width="1"/></svg>');
+  l.name = name; l.x = mx; l.y = my; return l;
+}
 function drawMarks(img, s, w, h) {
+  img.clipsContent = false; // the gutter is outside the image; the image fill still keeps its own bounds
+  const card = img.parent;
+  if (card && card.layoutMode === 'VERTICAL' && card.name !== 'Row') { card.paddingLeft = G; card.paddingRight = G; } // boards built before this change
+  const layer = figma.createFrame(); layer.name = 'Pins'; layer.resize(w, h); layer.x = 0; layer.y = 0; layer.fills = []; layer.clipsContent = false;
   let k = 0;
-  (s[5] || []).forEach((p, i) => { if (!p) return; // keep pin numbers; 0 = pin not found or outside the capture
-    const dot = figma.createEllipse(); dot.name = 'Pin ' + (i + 1); dot.resize(22, 22); dot.fills = solid(C.accent); dot.strokes = solid(C.white); dot.strokeWeight = 2;
-    dot.x = w * p[0] / 100 - 11; dot.y = h * p[1] / 100 - 11; img.appendChild(dot);
-    const n = txt(String(i + 1), 11, true, C.white); n.name = 'Pin number ' + (i + 1); n.x = dot.x + 11 - n.width / 2; n.y = dot.y + 11 - n.height / 2; img.appendChild(n);
-    k++;
-  });
+  const pins = (s[5] || []).map((p, i) => p ? { i, x: w * p[0] / 100, y: h * p[1] / 100 } : null).filter(Boolean); // 0 = pin not found
+  for (const right of [false, true]) {
+    let last = -Infinity;
+    for (const p of pins.filter(q => (q.x >= w / 2) === right).sort((a, b) => a.y - b.y)) {
+      const cy = Math.max(p.y, last + 24); last = cy; // 22 px numbers, 2 px apart at least
+      const cx = right ? w + G / 2 : -G / 2;
+      layer.appendChild(leader(right ? cx - 11 : cx + 11, cy, p.x, p.y, 'Pin line ' + (p.i + 1)));
+      const t = figma.createEllipse(); t.name = 'Pin target ' + (p.i + 1); t.resize(8, 8); t.fills = solid(C.white); t.strokes = solid(C.accent); t.strokeWeight = 2;
+      t.x = p.x - 4; t.y = p.y - 4; layer.appendChild(t);
+      const dot = figma.createEllipse(); dot.name = 'Pin ' + (p.i + 1); dot.resize(22, 22); dot.fills = solid(C.accent); dot.strokes = solid(C.white); dot.strokeWeight = 2;
+      dot.x = cx - 11; dot.y = cy - 11; layer.appendChild(dot);
+      const n = txt(String(p.i + 1), 11, true, C.white); n.name = 'Pin number ' + (p.i + 1); n.x = cx - n.width / 2; n.y = cy - n.height / 2; layer.appendChild(n);
+      k++;
+    }
+  }
   const exits = !s[6] ? [] : Array.isArray(s[6][0]) ? s[6] : [s[6]];
   for (const q of exits) { const r = figma.createEllipse(); r.name = 'Click ring'; r.resize(28, 28); r.fills = []; r.strokes = solid(C.accent); r.strokeWeight = 3;
-    r.x = w * q[0] / 100 - 14; r.y = h * q[1] / 100 - 14; img.appendChild(r); k++; }
+    r.x = w * q[0] / 100 - 14; r.y = h * q[1] / 100 - 14; layer.appendChild(r); k++; }
+  img.appendChild(layer);
   return k;
 }
 function screenNode(id) {
   const s = D.screens[id]; // [name, file#route, width, height, unit, pins[[left%,top%] | 0], exits [[left%,top%]…] | 0]
   const w = Math.round(s[2] * S), h = Math.round(s[3] * S);
-  const card = box('VERTICAL', { name: id, itemSpacing: 8 });
+  const card = box('VERTICAL', { name: id, itemSpacing: 8, paddingLeft: G, paddingRight: G }); // gutter for pin numbers
   const img = figma.createFrame();
-  img.name = id + IMG; img.resize(w, h); img.clipsContent = true; img.cornerRadius = 8;
+  img.name = id + IMG; img.resize(w, h); img.cornerRadius = 8;
   img.fills = solid(C.surface); img.strokes = solid(C.line); img.strokeWeight = 1;
   if (!made[id]) { imageNodeIds.push(img.id); imageScreens.push(id); made[id] = img.id; }
   drawMarks(img, s, w, h);

@@ -109,6 +109,7 @@ Never rebuild a board that was already sent: new nodes break the links. Card and
 
 ## Step 4. Check (cheap)
 - One `get_screenshot` of `rootId` (default 1024px): all flows, images shown, nothing overlaps. Do not capture each screen.
+- Pins never cover the screen: each number sits in the gutter beside its image (32 px card padding on both sides), with a thin leader line to a small hollow ring on the element; all pins and click rings of a screen are in its `Pins` layer, which QC can hide to read the whole screen. A board built before 0.12.10 gets the new marks on its next `redraw.js` or `update`.
 - Compare screen and edge counts with `plan.json` from the step 2 return value; call `get_metadata` only when something is missing.
 - The header shows "Open prototype" and every flow with `url` shows "Open flow demo".
 - Wrong: fix `flows.json` or the template and rerun from step 1 (only for a board not yet sent; otherwise step 3b).
@@ -118,6 +119,6 @@ Figma link with the board `node-id`; number of flows, screens, edges (page chang
 
 ## Rules
 - Never read HTML into the context. Never embed base64 images in code. Never write per-package Figma code; change data only.
-- Template change (layout, symbols): edit `assets/wireflow-lib.js` (drawing, shared by build, update and redraw: pins and rings are `drawMarks`), `wireflow-template.js` (board) or `wireflow-update.js` in the kit; it applies to every later board. `wireflow-read.js` reads a board back by layer names; `scripts/figma_mock.js` runs the generated code in `--selftest` (no Figma needed). Layer names (`<id> · image`, `Board title`) are matched by scripts: keep them (`mapjs --adopt` restores them on a board made by another template; `assets/wireflow-adopt.js`). `mapjs`, `retitlejs` and the `mockup` audit also accept the locale suffix (`wireflow.imageSuffix`, e.g. a board built in another language or by another tool) and `kit.config.json > figma.imageSuffix`, which is also the suffix new boards are built with.
+- Template change (layout, symbols): edit `assets/wireflow-lib.js` (drawing, shared by build, update and redraw: pins and rings are `drawMarks`, all in one `Pins` layer per image frame; pin numbers in the gutter `G`, never on the image), `wireflow-template.js` (board) or `wireflow-update.js` in the kit; it applies to every later board. `wireflow-read.js` reads a board back by layer names; `scripts/figma_mock.js` runs the generated code in `--selftest` (no Figma needed). Layer names (`<id> · image`, `Board title`) are matched by scripts: keep them (`mapjs --adopt` restores them on a board made by another template; `assets/wireflow-adopt.js`). `mapjs`, `retitlejs` and the `mockup` audit also accept the locale suffix (`wireflow.imageSuffix`, e.g. a board built in another language or by another tool) and `kit.config.json > figma.imageSuffix`, which is also the suffix new boards are built with.
 - Never edit the prototype or the images. A wrong screen: recapture with `annotate`.
 - The Figma file belongs to the user: never delete pages or nodes outside the board this skill made (the board is found by its title).

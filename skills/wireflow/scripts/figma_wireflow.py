@@ -795,12 +795,28 @@ def selftest_codegen():
         with contextlib.redirect_stdout(io.StringIO()):
             images(A(out=str(tmp / 'upd'), map=str(tmp / 'map.json'), screens='S02'))
         red = run(tmp / 'upd' / 'redraw.js')
-        assert red == {'board': m['_board'], 'frames': {'S02': 1}, 'cleared': 2, 'drawn': 3, 'missing': []}, red
+        assert red == {'board': m['_board'], 'frames': {'S02': 1}, 'cleared': 1, 'drawn': 3, 'missing': []}, red  # one 'Pins' layer
         doc = json.loads(state.read_text())
         def find(nd, i):
             return nd if nd['id'] == i else next((x for c in nd.get('children') or [] for x in [find(c, i)] if x), None)
-        kids = [c['name'] for c in find(doc['root'], m['_imgs']['S02'])['children']]
-        assert kids == ['Pin 1', 'Pin number 1', 'Pin 2', 'Pin number 2', 'Click ring'], kids
+        img = find(doc['root'], m['_imgs']['S02'])
+        assert [c['name'] for c in img['children']] == ['Pins'] and img['clipsContent'] is False, img['children']
+        marks = img['children'][0]['children']
+        assert [c['name'] for c in marks] == ['Pin line 2', 'Pin target 2', 'Pin 2', 'Pin number 2',
+                                              'Pin line 1', 'Pin target 1', 'Pin 1', 'Pin number 1', 'Click ring'], marks
+        # issue (QC): pin numbers sit in the gutter beside the image, never on it, and never overlap each other
+        dots = [c for c in marks if re.fullmatch(r'Pin \d+', c['name'])]
+        assert all(d['x'] >= img['width'] or d['x'] + d['width'] <= 0 for d in dots), dots
+        assert abs(dots[1]['y'] - dots[0]['y']) >= 22, dots
+        def parent_of(nd, i):
+            for c in nd.get('children') or []:
+                if c['id'] == i:
+                    return nd
+                p = parent_of(c, i)
+                if p:
+                    return p
+        card = parent_of(doc['root'], img['id'])  # the screen card keeps a gutter for the numbers on both sides
+        assert card['paddingLeft'] == card['paddingRight'] == 32, card.get('paddingLeft')
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             redrawjs(argparse.Namespace(map=str(tmp / 'map.json'), screens=str(spec / 'screens.json'), ids='S02,S04', changed='', app='', accent='#2563EB'))
