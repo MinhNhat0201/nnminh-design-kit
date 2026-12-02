@@ -5,6 +5,7 @@ From QC feedback on a Wireflow board: pin numbers, then the leader lines and cli
 
 Wireflow
 - `skills/wireflow/assets/wireflow-lib.js` `drawMarks`: every pin and click mark has two halves outside the image: in the side gutter (left or right, the side nearer the element), at the element's height, the pin number (filled circle) or click mark (hollow ring) with a connector that runs only in the gutter to the image edge; in the top gutter, at the element's left-right position, a short tick down to the image edge with the same number (or a small ring) above it. Side marks on one side and top labels are pushed apart so they never overlap. All marks go into one `Pins` layer inside the image frame, so QC can hide them. The screen card gets 40 px padding on both sides and 28 px on top; the image frame no longer clips its children (the image fill keeps its own bounds). `clearMarks` also removes the `Pins` layer, and `redraw.js` / `update` bring boards built before this version to the new marks.
+- `locales/*/wireflow.json` `wireflow.legend`: the board legend explains the marks in the margins (no longer "ring on a screen").
 - `scripts/figma_mock.js` keeps position, size, card padding and `clipsContent`; `figma_wireflow.py --selftest` checks that no mark lies on the image, side numbers do not overlap, and the card has the gutters.
 
 ## 0.12.9 · 2026-11-26
