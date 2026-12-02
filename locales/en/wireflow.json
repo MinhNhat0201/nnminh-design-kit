@@ -5,7 +5,7 @@
   "wireflow.openPrototype": "Open prototype",
   "wireflow.openFlow": "Open flow demo",
   "wireflow.demoNote": "\"Open flow demo\" opens the demo site at the first screen of each flow. The site may need an account that can view this app. The site is the live build and can be newer than the captures on this board.",
-  "wireflow.legend": "Marks stay outside the screenshots: a numbered dot (pin, rule code) or a ring (where the user clicks to go on) sits in the side margin at the element's height and a tick in the top margin at its left-right position; the element is where they meet · Dashed arrow: to confirm · \"Page change\" tag: goes to another file · Grey dashed box: out of scope",
+  "wireflow.legend": "Dashed arrow: to confirm · \"Page change\" tag: goes to another file · Grey dashed box: out of scope · Pins and rule codes of each screen: see the spec",
   "wireflow.toConfirm": "to confirm",
   "wireflow.pageChange": "Page change",
   "wireflow.outOfScope": "Out of scope",

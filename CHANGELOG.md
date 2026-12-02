@@ -1,12 +1,12 @@
 # Changelog
 
 ## 0.12.10 · 2026-12-02
-From QC feedback on a Wireflow board: pin numbers, then the leader lines and click rings that replaced them, covered the content under them, so QC could not check it. Behaviour change: nothing is drawn on the screenshots any more; layer structure of a screen card unchanged except a new `Pins` layer and card padding.
+From QC feedback on a Wireflow board: pin numbers, connectors and click rings covered the content QC had to check, and the readers (BA, QC, developers) only need the screens. Behaviour change: the board shows the screenshots only.
 
 Wireflow
-- `skills/wireflow/assets/wireflow-lib.js` `drawMarks`: every pin and click mark has two halves outside the image: in the side gutter (left or right, the side nearer the element), at the element's height, the pin number (filled circle) or click mark (hollow ring) with a connector that runs only in the gutter to the image edge; in the top gutter, at the element's left-right position, a short tick down to the image edge with the same number (or a small ring) above it. Side marks on one side and top labels are pushed apart so they never overlap. All marks go into one `Pins` layer inside the image frame, so QC can hide them. The screen card gets 40 px padding on both sides and 28 px on top; the image frame no longer clips its children (the image fill keeps its own bounds). `clearMarks` also removes the `Pins` layer, and `redraw.js` / `update` bring boards built before this version to the new marks.
-- `locales/*/wireflow.json` `wireflow.legend`: the board legend explains the marks in the margins (no longer "ring on a screen").
-- `scripts/figma_mock.js` keeps position, size, card padding and `clipsContent`; `figma_wireflow.py --selftest` checks that no mark lies on the image, side numbers do not overlap, and the card has the gutters.
+- `skills/wireflow/assets/wireflow-lib.js`: `drawMarks` draws nothing (no pin numbers, connectors or click rings on or around a screenshot); `clearMarks` removes the marks of boards built by earlier versions, and `redraw.js` / `update` clean such a board in place (node ids stay). Pin positions and rule codes stay in the spec and `screens/screens.json`.
+- `locales/*/wireflow.json` `wireflow.legend`: no longer explains pins and rings; points to the spec for pins and rule codes.
+- `scripts/figma_mock.js` keeps position, size, card padding and `clipsContent`; `figma_wireflow.py --selftest` checks that a redraw leaves the image frame empty and the card without gutters.
 
 ## 0.12.9 · 2026-11-26
 Ideas taken from a public design-review skill (two modes stated up front, checklists per screen type, outside content treated as material, a plain reviewing voice). The checklists are written for the kit, not copied. No script changes; behaviour changes only in how `review` picks its work and writes its report.
