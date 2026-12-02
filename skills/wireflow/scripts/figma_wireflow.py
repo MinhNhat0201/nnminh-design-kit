@@ -31,8 +31,8 @@ Commands:
   retitlejs --root <board node id> --title "..."   prints use_figma code: rename the board in place, copy image
             fills to repeated frames of the same screen (node ids stay, links already sent keep working)
   redrawjs  --map <map.json> --screens <screens.json> (--ids S01,S02 | --changed <changed.json>) [--accent #RRGGBB]
-            prints use_figma code that clears the pins and click rings of those screens' image frames and draws them
-            again from screens.json with the board template's drawing code (after a new image: step 3b). Node ids stay.
+            prints use_figma code that clears marks an older board drew on those screens' image frames (the board shows
+            screenshots only; after a new image: step 3b). Node ids stay.
             `images --map` writes the same code to <out>/redraw.js.
   setmap    --config <pkg.json> --json <mapjs result | build/update return> [--file <Figma file link>]
             writes figma_file, figma_board, figma_page, figma (screen id -> card node) into the package config
@@ -524,11 +524,11 @@ def images(a):
         if on:
             code = redraw_code(a, read_map(a.map), by, on)
             open(os.path.join(a.out, 'redraw.js'), 'w', encoding='utf-8').write(code)
-            print(f'After the upload send {os.path.join(a.out, "redraw.js")} verbatim (use_figma): it redraws pins and click rings.')
+            print(f'After the upload send {os.path.join(a.out, "redraw.js")} verbatim (use_figma): it clears marks an older board drew on those images.')
 
 
 def redraw_code(a, bm, by, ids):
-    """use_figma code that clears and redraws the pins and click rings of these screens (wireflow-redraw.js)."""
+    """use_figma code that clears marks an older board drew on these screens (wireflow-redraw.js); nothing is redrawn."""
     cfg = load(require=False, app=getattr(a, 'app', '') or None) or {'language': 'en'}
     look = argparse.Namespace(accent=getattr(a, 'accent', '') or '#2563EB', width=3200, scale=0.5)
     return assemble('wireflow-redraw.js', dict(base_data(cfg, look, by, ids, {}), root=bm['_board'], ids=ids))
@@ -795,12 +795,22 @@ def selftest_codegen():
         with contextlib.redirect_stdout(io.StringIO()):
             images(A(out=str(tmp / 'upd'), map=str(tmp / 'map.json'), screens='S02'))
         red = run(tmp / 'upd' / 'redraw.js')
-        assert red == {'board': m['_board'], 'frames': {'S02': 1}, 'cleared': 2, 'drawn': 3, 'missing': []}, red
+        # QC feedback (0.12.10): the board shows screenshots only; no pins, connectors or click rings on or around them
+        assert red == {'board': m['_board'], 'frames': {'S02': 1}, 'cleared': 0, 'drawn': 0, 'missing': []}, red
         doc = json.loads(state.read_text())
         def find(nd, i):
             return nd if nd['id'] == i else next((x for c in nd.get('children') or [] for x in [find(c, i)] if x), None)
-        kids = [c['name'] for c in find(doc['root'], m['_imgs']['S02'])['children']]
-        assert kids == ['Pin 1', 'Pin number 1', 'Pin 2', 'Pin number 2', 'Click ring'], kids
+        img = find(doc['root'], m['_imgs']['S02'])
+        assert img['children'] == [] and img['clipsContent'] is True, img['children']
+        def parent_of(nd, i):
+            for c in nd.get('children') or []:
+                if c['id'] == i:
+                    return nd
+                p = parent_of(c, i)
+                if p:
+                    return p
+        card = parent_of(doc['root'], img['id'])
+        assert all(not card.get(k) for k in ('paddingLeft', 'paddingRight', 'paddingTop')), card  # drafts with gutters go back to plain
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             redrawjs(argparse.Namespace(map=str(tmp / 'map.json'), screens=str(spec / 'screens.json'), ids='S02,S04', changed='', app='', accent='#2563EB'))
@@ -927,7 +937,7 @@ def main():
     rt = sub.add_parser('retitlejs', help='print use_figma code that renames a board in place and syncs repeated images')
     rt.add_argument('--root', required=True)
     rt.add_argument('--title', required=True)
-    rd = sub.add_parser('redrawjs', help='print use_figma code that redraws pins and click rings of replaced screen images')
+    rd = sub.add_parser('redrawjs', help='print use_figma code that clears marks of older boards on replaced screen images')
     rd.add_argument('--map', required=True, help='map.json (mapjs result, or a build/update return value)')
     rd.add_argument('--screens', required=True, help='screens.json of the new capture (pins, exits)')
     rd.add_argument('--ids', default='', help='comma-separated screen ids')

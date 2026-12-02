@@ -37,23 +37,18 @@ async function linkButton(label, url, name, big) {
 
 const imageNodeIds = [], imageScreens = [], made = {};
 let edges = 0;
-// pins (numbered dots) and click rings of one screen inside its image frame; also used by the redraw code
-// (figma_wireflow.py redrawjs) after an image is replaced, so both draw the same marks. Returns the number of marks.
+// The board shows the screenshots only: no pin numbers, connectors or click rings on or around them (QC feedback: BA,
+// QC and developers read the screen itself; pin positions and rule codes stay in the spec, `screens/screens.json`).
+// clearMarks removes marks drawn by earlier versions (pins, rings, the 'Pins' layer) and drawMarks only resets an older
+// card to the plain layout; the redraw code (figma_wireflow.py redrawjs) calls both after an image is replaced.
 function clearMarks(img) { let k = 0;
   for (const c of [...img.children]) if (c.type === 'ELLIPSE' || c.type === 'TEXT' || /^(Pin|Click ring)/.test(c.name)) { c.remove(); k++; }
   return k; }
 function drawMarks(img, s, w, h) {
-  let k = 0;
-  (s[5] || []).forEach((p, i) => { if (!p) return; // keep pin numbers; 0 = pin not found or outside the capture
-    const dot = figma.createEllipse(); dot.name = 'Pin ' + (i + 1); dot.resize(22, 22); dot.fills = solid(C.accent); dot.strokes = solid(C.white); dot.strokeWeight = 2;
-    dot.x = w * p[0] / 100 - 11; dot.y = h * p[1] / 100 - 11; img.appendChild(dot);
-    const n = txt(String(i + 1), 11, true, C.white); n.name = 'Pin number ' + (i + 1); n.x = dot.x + 11 - n.width / 2; n.y = dot.y + 11 - n.height / 2; img.appendChild(n);
-    k++;
-  });
-  const exits = !s[6] ? [] : Array.isArray(s[6][0]) ? s[6] : [s[6]];
-  for (const q of exits) { const r = figma.createEllipse(); r.name = 'Click ring'; r.resize(28, 28); r.fills = []; r.strokes = solid(C.accent); r.strokeWeight = 3;
-    r.x = w * q[0] / 100 - 14; r.y = h * q[1] / 100 - 14; img.appendChild(r); k++; }
-  return k;
+  img.clipsContent = true;
+  const card = img.parent;
+  if (card && card.layoutMode === 'VERTICAL' && card.name !== 'Row') { card.paddingLeft = 0; card.paddingRight = 0; card.paddingTop = 0; } // gutters of 0.12.10 drafts
+  return 0;
 }
 function screenNode(id) {
   const s = D.screens[id]; // [name, file#route, width, height, unit, pins[[left%,top%] | 0], exits [[left%,top%]…] | 0]

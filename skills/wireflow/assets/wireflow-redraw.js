@@ -1,6 +1,6 @@
-// Redraws the pins and click rings of screens whose image was replaced (figma_wireflow.py redrawjs, or `images --map`).
-// Clears the marks inside every image frame of those screens on the board (repeated frames too) and draws them again
-// from screens.json with drawMarks of wireflow-lib.js, the code the board template uses. Node ids stay.
+// Cleans the image frames of screens whose image was replaced (figma_wireflow.py redrawjs, or `images --map`): removes
+// pins and click rings an older board drew in every image frame of those screens (repeated frames too); drawMarks of
+// wireflow-lib.js draws nothing (the board shows screenshots only) and resets an older card's gutters. Node ids stay.
 //   D.root board node id, D.ids screen ids, D.sfx accepted image-frame suffixes, D.screens compact screen data
 const D = __DATA__;
 __LIB__

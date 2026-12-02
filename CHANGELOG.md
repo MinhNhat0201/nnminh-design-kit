@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.10 · 2026-12-02
+From QC feedback on a Wireflow board: pin numbers, connectors and click rings covered the content QC had to check, and the readers (BA, QC, developers) only need the screens. Behaviour change: the board shows the screenshots only.
+
+Wireflow
+- `skills/wireflow/assets/wireflow-lib.js`: `drawMarks` draws nothing (no pin numbers, connectors or click rings on or around a screenshot); `clearMarks` removes the marks of boards built by earlier versions, and `redraw.js` / `update` clean such a board in place (node ids stay). Pin positions and rule codes stay in the spec and `screens/screens.json`.
+- `locales/*/wireflow.json` `wireflow.legend`: no longer explains pins and rings; points to the spec for pins and rule codes.
+- `scripts/figma_mock.js` keeps position, size, card padding and `clipsContent`; `figma_wireflow.py --selftest` checks that a redraw leaves the image frame empty and the card without gutters.
+
 ## 0.12.9 · 2026-11-26
 Ideas taken from a public design-review skill (two modes stated up front, checklists per screen type, outside content treated as material, a plain reviewing voice). The checklists are written for the kit, not copied. No script changes; behaviour changes only in how `review` picks its work and writes its report.
 
