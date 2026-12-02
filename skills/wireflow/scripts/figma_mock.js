@@ -33,10 +33,10 @@ class Node {
   async setReactionsAsync() {}
 }
 const ser = n => ({ id: n.id, type: n.type, name: n.name, characters: n.characters || undefined, fontSize: n.fontSize,
-  x: n.x, y: n.y, width: n.width, height: n.height, paddingLeft: n.paddingLeft, paddingRight: n.paddingRight, clipsContent: n.clipsContent,
+  x: n.x, y: n.y, width: n.width, height: n.height, paddingLeft: n.paddingLeft, paddingRight: n.paddingRight, paddingTop: n.paddingTop, clipsContent: n.clipsContent,
   fills: Array.isArray(n.fills) && n.fills.length ? n.fills : undefined, children: n.children && n.children.map(ser) });
 function load(o, parent) { const n = new Node(o.type, { id: o.id, name: o.name, characters: o.characters || '' });
-  for (const k of ['x', 'y', 'width', 'height', 'paddingLeft', 'paddingRight', 'clipsContent']) if (o[k] !== undefined) n[k] = o[k];
+  for (const k of ['x', 'y', 'width', 'height', 'paddingLeft', 'paddingRight', 'paddingTop', 'clipsContent']) if (o[k] !== undefined) n[k] = o[k];
   if (o.fills) n.fills = o.fills; if (o.fontSize) n.fontSize = o.fontSize;
   if (o.children) for (const c of o.children) { const k = load(c, n); k.parent = n; n.children.push(k); } return n; }
 

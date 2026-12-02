@@ -802,12 +802,17 @@ def selftest_codegen():
         img = find(doc['root'], m['_imgs']['S02'])
         assert [c['name'] for c in img['children']] == ['Pins'] and img['clipsContent'] is False, img['children']
         marks = img['children'][0]['children']
-        assert [c['name'] for c in marks] == ['Pin line 2', 'Pin target 2', 'Pin 2', 'Pin number 2',
-                                              'Pin line 1', 'Pin target 1', 'Pin 1', 'Pin number 1', 'Click ring'], marks
-        # issue (QC): pin numbers sit in the gutter beside the image, never on it, and never overlap each other
-        dots = [c for c in marks if re.fullmatch(r'Pin \d+', c['name'])]
-        assert all(d['x'] >= img['width'] or d['x'] + d['width'] <= 0 for d in dots), dots
-        assert abs(dots[1]['y'] - dots[0]['y']) >= 22, dots
+        names = [c['name'] for c in marks]
+        assert {'Pin 1', 'Pin 2', 'Pin number 1', 'Pin line 1', 'Pin tick 1', 'Pin label 1', 'Click ring', 'Click ring tick'} <= set(names), names
+        # QC: nothing is drawn on the screenshot; every mark lies in a gutter (text by its centre: the mock does not measure text)
+        def off(c):
+            if c['type'] == 'TEXT':
+                cx, cy = c['x'] + c['width'] / 2, c['y'] + c['height'] / 2
+                return not (0 < cx < img['width'] and 0 < cy < img['height'])
+            return c['x'] + c['width'] <= 0 or c['x'] >= img['width'] or c['y'] + c['height'] <= 0 or c['y'] >= img['height']
+        assert all(off(c) for c in marks), [c['name'] for c in marks if not off(c)]
+        dots = sorted((c for c in marks if re.fullmatch(r'Pin \d+', c['name'])), key=lambda c: c['y'])
+        assert all(b['y'] - a['y'] >= 22 for a, b in zip(dots, dots[1:])), dots  # side numbers never overlap
         def parent_of(nd, i):
             for c in nd.get('children') or []:
                 if c['id'] == i:
@@ -816,7 +821,7 @@ def selftest_codegen():
                 if p:
                     return p
         card = parent_of(doc['root'], img['id'])  # the screen card keeps a gutter for the numbers on both sides
-        assert card['paddingLeft'] == card['paddingRight'] == 32, card.get('paddingLeft')
+        assert card['paddingLeft'] == card['paddingRight'] == 40 and card['paddingTop'] == 28, card
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             redrawjs(argparse.Namespace(map=str(tmp / 'map.json'), screens=str(spec / 'screens.json'), ids='S02,S04', changed='', app='', accent='#2563EB'))
