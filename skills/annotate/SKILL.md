@@ -58,7 +58,7 @@ node skills/annotate/scripts/capture.js <manifest.js> <shots dir> http://localho
 - After an `eval` that sets storage, a hash-only `goto` does not reload: add `reload: true` to the goto, or a `{ reload: 1 }` step.
 - Short states (skeleton, spinner): a hold flag the prototype reads is best; otherwise `noWait: true` on the goto/reload and `at: <ms>` on the screen.
 - Before each screenshot the pointer leaves the page and a focused button or link is blurred (`neutral: false` turns it off); a screen with a `hover` step keeps its pointer.
-- In a handoff package, capture through `pkg.py capture` (`handoff` step 6): it runs this same `capture.js` and also writes `changed.json`. Never capture twice for one package.
+- In a handoff package, capture through `pkg.py capture` (`handoff` step 6): it runs this same `capture.js`, captures again only the screens that changed since the last capture, and writes `changed.json`. Never run `capture.js` by hand for a package.
 - Chromium and Playwright must already be installed. Never run `playwright install`. If capture is impossible, stop and tell the user; never draw a substitute image.
 
 ## 4. Review every capture

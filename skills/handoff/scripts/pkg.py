@@ -17,9 +17,14 @@ Commands:
       (shortcuts, hashes of dropped pages, defaults). lock.seed / hide.seed: a separate script at the top of <head>,
       before app code. The app's own DS profile (apps[].ds of pkg.json > app) gives the toast pattern.
 
-  pkg.py capture  --manifest manifest.js --shots shots --base http://localhost:8791/ [--only S01,S02] [--app <id>]
+  pkg.py capture  --manifest manifest.js --shots shots --base http://localhost:8791/ [--only S01,S02] [--app <id>] [--force]
       Run capture.js of the annotate skill (2x screenshots), keep the previous run in <shots>.prev, compare pixels
       and write <shots>/changed.json (new screens, changed screens). Only these need a visual check and a Figma update.
+      Screens that did not change are not captured again: <shots>/capture-state.json keeps, per screen, a fingerprint (its
+      manifest entry and the screens it continues from, the page it opens and every file that page loads, read from the
+      server at --base, the DS tokens, capture.js) and the hash of its image. Same fingerprint and an untouched image =
+      reused ("0 captured, N reused" when nothing is left to do; changed.json is then left as it is). --force captures
+      every screen, as before. A capture.js run outside this command changes the image, so that screen is captured again.
       --only captures just those screens (and runs the earlier screens of their flow that set up the state).
 
       --baseline <screens.json | image folder of the previous package> compares with that package instead of the last run
@@ -82,7 +87,8 @@ pkg.json (one per work item, kept in <handoff.dir>/<pbi>/):
   csv (optional) overrides kit.config.json > handoff.csv for this package (headers kept from its earlier versions).
 Generated text comes from locales/<language>/handoff.json. Messages on the console are English.
 """
-import argparse, functools, http.server, json, os, re, shlex, shutil, subprocess, sys, tempfile, threading, zipfile
+import argparse, functools, hashlib, http.server, json, os, re, shlex, shutil, subprocess, sys, tempfile, threading, urllib.request, zipfile
+from urllib.parse import urljoin, urlsplit
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -389,35 +395,191 @@ def diff_ratio(a, b, rescale=False):
     return sum(d.histogram()[255:]) / (A.size[0] * A.size[1])
 
 
+# ---------------- capture: screens that did not change are not captured again ----------------
+STATE = "capture-state.json"
+FETCH_BUDGET = 400          # files read from the server per run
+FETCH_MAX = 5_000_000
+
+
+def sha(b):
+    return hashlib.sha1(b).hexdigest()[:16]
+
+
+def load_manifest(path):
+    """The manifest as a dict: .json read, .js loaded with node (as capture.js does). None when it cannot be read: the
+    capture then runs for every screen, as before."""
+    p = Path(path)
+    try:
+        if p.suffix == ".json":
+            return json.loads(p.read_text(encoding="utf-8"))
+        r = subprocess.run(["node", "-e", "process.stdout.write(JSON.stringify(require(process.argv[1])))", str(p.resolve())],
+                           capture_output=True, text=True, timeout=30)
+        return json.loads(r.stdout) if r.returncode == 0 else None
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
+def served(url, cache, budget):
+    """(sha1, text) of what the server answers at url; None when it does not answer. Read once per run."""
+    if url in cache:
+        return cache[url]
+    if budget[0] <= 0:
+        return None
+    budget[0] -= 1
+    try:
+        with urllib.request.urlopen(url, timeout=10) as r:
+            body = r.read(FETCH_MAX + 1)
+    except Exception:  # noqa: BLE001  (not found, refused, timeout: all mean "no file")
+        cache[url] = None
+        return None
+    cache[url] = (sha(body), body.decode("utf-8", errors="replace") if urlsplit(url).path.lower().endswith(tuple(TEXT_EXT)) or not Path(urlsplit(url).path).suffix else "")
+    return cache[url]
+
+
+IFRAME_SRC = re.compile(r"""<iframe\b[^>]*?\bsrc\s*=\s*["']([^"']+)["']""", re.I)
+
+
+def closure(url, cache, budget):
+    """{url: hash} of a page and every file it loads from the same server (href, src, url(), @import, files named in
+    scripts, iframes), followed through HTML, CSS, scripts and JSON. A link to another page is not a file the page loads."""
+    host, seen, todo = urlsplit(url).netloc, {}, [url]
+    while todo:
+        u = todo.pop()
+        if u in seen:
+            continue
+        got = served(u, cache, budget)
+        seen[u] = got[0] if got else None
+        if not got or not got[1]:
+            continue
+        path = urlsplit(u).path
+        f = Path(path if Path(path).suffix else "index.html")
+        refs = [r for r in refs_of(f, got[1]) if not r.lower().endswith((".html", ".htm"))]
+        if f.suffix.lower() in (".html", ".htm"):
+            refs += [m.group(1).split("#")[0].split("?")[0] for m in IFRAME_SRC.finditer(got[1])]
+        for r in refs:
+            t_ = urljoin(u, r)
+            if urlsplit(t_).netloc == host and t_ not in seen:
+                todo.append(t_)
+    return seen
+
+
+def chain_of(screens, i):
+    """The screens that run before screen i in the same tab (same flow, cont): as capture.js runs them for --only."""
+    out, cur = [], i
+    while screens[cur].get("cont") and screens[cur].get("flow"):
+        j = cur - 1
+        while j >= 0 and screens[j].get("flow") != screens[cur].get("flow"):
+            j -= 1
+        if j < 0:
+            break
+        out.insert(0, j)
+        cur = j
+    return out
+
+
+def screen_fingerprints(M, base, extra):
+    """{screen id: fingerprint}: the manifest (every key but screens), the entries of the screen and of the screens it
+    continues from, what the server answers for the pages they open (plus what those pages load), and `extra`."""
+    base = base.rstrip("/") + "/"
+    screens, cache, budget = M.get("screens") or [], {}, [FETCH_BUDGET]
+    head = {k: v for k, v in M.items() if k != "screens"}
+    out = {}
+    for i, sc in enumerate(screens):
+        idx = chain_of(screens, i) + [i]
+        pages = sorted({base + str(st["goto"]).lstrip("/").split("#")[0] for j in idx for st in screens[j].get("steps") or []
+                        if isinstance(st, dict) and st.get("goto")}) or [base]
+        files = {}
+        for pg in pages:
+            files.update(closure(pg, cache, budget))
+        if cache.get(pages[0]) is None:    # the server does not answer: no fingerprint, so nothing is reused
+            return {}
+        out[sc["id"]] = sha(json.dumps({"head": head, "screens": [screens[j] for j in idx], "files": files, "extra": extra},
+                                       sort_keys=True, ensure_ascii=False).encode())
+    return out
+
+
+def reuse_plan(M, fps, state, shots):
+    """(reused ids, ids to capture): a screen is reused when its fingerprint equals the one kept after its last capture,
+    its image is still the one that capture wrote, and screens.json still has its entry."""
+    shots = Path(shots)
+    try:
+        have = {x["id"] for x in json.loads((shots / "screens.json").read_text(encoding="utf-8"))}
+    except (OSError, ValueError):
+        have = set()
+    kept = (state or {}).get("screens") or {}
+    reused = []
+    for sc in M.get("screens") or []:
+        e, png = kept.get(sc["id"]) or {}, shots / (sc["id"] + ".png")
+        if fps.get(sc["id"]) and e.get("fp") == fps[sc["id"]] and sc["id"] in have and png.is_file() \
+                and sha(png.read_bytes()) == e.get("png"):
+            reused.append(sc["id"])
+    return reused, [sc["id"] for sc in M.get("screens") or [] if sc["id"] not in reused]
+
+
+def capture_extra(a, M):
+    """What besides the pages decides how a screen looks: capture.js itself and the DS tokens its pin styles name."""
+    extra = {"capture": sha(CAPTURE.read_bytes())}
+    try:
+        cfg = load(require=False)
+        app = a.app or M.get("app")
+        ds = (for_app(cfg, app) if cfg and app else cfg or {}).get("_ds") or {}
+        extra["tokens"] = sha(json.dumps(ds.get("tokens"), sort_keys=True).encode())
+    except (SystemExit, Exception):  # noqa: BLE001  (no project here: the tokens are then not part of the fingerprint)
+        extra["tokens"] = None
+    return extra
+
+
 def cmd_capture(a):
     if not CAPTURE.is_file():
         die(f"capture.js not found at {CAPTURE} (it ships with the annotate skill)")
     shots, prev = Path(a.shots), Path(a.shots + ".prev")
-    if shots.exists() and not a.only:
-        if prev.exists():
-            shutil.rmtree(prev)
-        shutil.copytree(shots, prev)
-    only = [x.strip() for x in a.only.split(",") if x.strip()]
-    if only and shots.exists():  # compare the re-captured screens with their images before this run
-        if prev.exists():
-            shutil.rmtree(prev)
-        prev.mkdir(parents=True)
-        for sid in only:
-            if (shots / (sid + ".png")).exists():
-                shutil.copy2(shots / (sid + ".png"), prev / (sid + ".png"))
-    cmd = ["node", str(CAPTURE), a.manifest, str(shots), a.base] + (["--only", ",".join(only)] if only else []) \
-        + (["--app", a.app] if a.app else [])
-    r = subprocess.run(cmd, capture_output=True, text=True)
-    sys.stdout.write(r.stdout[-3000:])
-    sys.stderr.write(r.stderr[-3000:])
-    if r.returncode:
-        die("capture.js failed")
+    user_only = [x.strip() for x in a.only.split(",") if x.strip()]
+    M = load_manifest(a.manifest)
+    fps = screen_fingerprints(M, a.base, capture_extra(a, M)) if M and M.get("screens") else {}
+    state = json.loads((shots / STATE).read_text(encoding="utf-8")) if (shots / STATE).is_file() else {}
+    ids = [x["id"] for x in (M or {}).get("screens") or []]
+    only, reused = list(user_only), []
+    if fps and not user_only and not a.force:
+        reused, todo = reuse_plan(M, fps, state, shots)
+        only = todo if reused else []
+    skip = bool(reused) and not only and not user_only      # nothing left to capture
+    if not skip:
+        if shots.exists() and not only:
+            if prev.exists():
+                shutil.rmtree(prev)
+            shutil.copytree(shots, prev)
+        if only and shots.exists():  # compare the re-captured screens with their images before this run
+            if prev.exists():
+                shutil.rmtree(prev)
+            prev.mkdir(parents=True)
+            for sid in only:
+                if (shots / (sid + ".png")).exists():
+                    shutil.copy2(shots / (sid + ".png"), prev / (sid + ".png"))
+        cmd = ["node", str(CAPTURE), a.manifest, str(shots), a.base] + (["--only", ",".join(only)] if only else []) \
+            + (["--app", a.app] if a.app else [])
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        sys.stdout.write(r.stdout[-3000:])
+        sys.stderr.write(r.stderr[-3000:])
+        if r.returncode:
+            die("capture.js failed")
+    captured = [] if skip else (only or ids or [x["id"] for x in read_json(shots / "screens.json")])
+    if fps and not skip:    # what was captured is now the state later runs compare with
+        kept = {k: v for k, v in (state.get("screens") or {}).items() if k in ids}
+        for sid in captured:
+            png = shots / (sid + ".png")
+            if sid in fps and png.is_file():
+                kept[sid] = {"fp": fps[sid], "png": sha(png.read_bytes())}
+        (shots / STATE).write_text(json.dumps({"v": 1, "screens": kept}, indent=1), encoding="utf-8")
     ref = prev if prev.exists() else None
     scr = read_json(shots / "screens.json")
     base_ids, base_img, base_scr = baseline_of(a.baseline) if a.baseline else (None, {}, {})
+    cap = set(captured)
     changed, new, missing, why = [], [], [], {}
     for s in scr:
-        if only and s["id"] not in only:
+        if a.baseline:
+            if user_only and s["id"] not in user_only:
+                continue
+        elif s["id"] not in cap:    # a screen that was not captured this time did not change
             continue
         p = shots / (s["id"] + ".png")
         if not p.exists():
@@ -448,6 +610,11 @@ def cmd_capture(a):
     out = {"new": new, "changed": changed, "missing": missing, "pins_not_found": lost, "errors": errs}
     if a.baseline:
         out.update(baseline=str(a.baseline), why=why)
+    print(f"{len(captured)} captured, {len(reused)} reused" + (f" ({', '.join(reused)})" if reused and len(reused) <= 12 else ""))
+    if skip and not a.baseline and (shots / "changed.json").is_file():
+        # a second call for the same code: the list of the first call still says what is new or changed
+        print("changed.json kept as it is (nothing was captured)")
+        return
     (shots / "changed.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"New: {len(new)} · changed: {len(changed)} · no image: {len(missing)} · pins not found: {len(lost)} · console errors: {len(errs)}")
     print("Check by eye and update on Figma:", ", ".join(new + changed) or "(none)")
@@ -1300,6 +1467,64 @@ def selftest():
     assert root == e / "Design - 1" and [x["id"] for x in smoke_routes(root)] == ["S01", "S03"]
     assert blocked_names(["a/x.html", "a/y.js", "b.zip", "c.map"]) == ["a/y.js", "b.zip", "c.map"]
     assert smoke_widths({"handoff": {"smokeWidths": [390, 1280]}}, "") == [390, 1280] and smoke_widths(None, "400,800") == [400, 800]
+    # capture: fingerprints and reuse (a fake server, no browser)
+    site = {"http://h/a/index.html": '<link href="app.css"><script src="app.js"></script><a href="b.html">b</a><iframe src="f.html"></iframe>',
+            "http://h/a/app.css": "p{color:red}", "http://h/a/app.js": "var x=1", "http://h/a/b.html": "<p>b</p>", "http://h/a/f.html": "<p>f</p>"}
+
+    def fake(url, cache, budget):
+        url = url.split("?")[0]
+        if url not in site:
+            cache[url] = None
+            return None
+        txt = site[url]
+        cache[url] = (sha(txt.encode()), txt if url.endswith((".html", ".css", ".js")) else "")
+        return cache[url]
+    real_served, g = served, globals()
+    g["served"] = fake
+    try:
+        M = {"viewport": {"width": 1280, "height": 800}, "screens": [
+            {"id": "S01", "flow": "f1", "steps": [{"goto": "a/index.html#/"}]}, {"id": "S02", "flow": "f1", "cont": 1, "steps": [{"click": "#x"}]},
+            {"id": "S03", "flow": "f2", "steps": [{"goto": "a/b.html"}]}]}
+        assert chain_of(M["screens"], 1) == [0] and chain_of(M["screens"], 0) == [] and chain_of(M["screens"], 2) == []
+        f1 = screen_fingerprints(M, "http://h/", {"capture": "c1"})
+        assert set(f1) == {"S01", "S02", "S03"} and f1 == screen_fingerprints(M, "http://h/", {"capture": "c1"}) and len(set(f1.values())) == 3, f1
+        site["http://h/a/app.css"] = "p{color:blue}"          # a file the page loads
+        f2 = screen_fingerprints(M, "http://h/", {"capture": "c1"})
+        assert f2["S01"] != f1["S01"] and f2["S02"] != f1["S02"] and f2["S03"] == f1["S03"], "S02 continues S01, S03 is another page"
+        site["http://h/a/f.html"] = "<p>g</p>"                 # an iframe is loaded; a link to another page is not
+        assert screen_fingerprints(M, "http://h/", {"capture": "c1"})["S01"] != f2["S01"]
+        site["http://h/a/b.html"] = "<p>c</p>"
+        f3 = screen_fingerprints(M, "http://h/", {"capture": "c1"})
+        assert f3["S03"] != f2["S03"] and f3["S01"] == screen_fingerprints(M, "http://h/", {"capture": "c1"})["S01"]
+        site["http://h/a/index.html"] += " "
+        assert screen_fingerprints(M, "http://h/", {"capture": "c1"})["S03"] == f3["S03"], "another page's markup does not touch S03"
+        assert all(screen_fingerprints(dict(M, scale=3), "http://h/", {"capture": "c1"})[k] != f3[k] for k in f3), "manifest head"
+        assert all(screen_fingerprints(M, "http://h/", {"capture": "c2"})[k] != f3[k] for k in f3), "capture.js or tokens changed"
+        M["screens"][1]["steps"] = [{"click": "#y"}]
+        f4 = screen_fingerprints(M, "http://h/", {"capture": "c1"})
+        assert f4["S02"] != screen_fingerprints(dict(M, screens=[M["screens"][0], dict(M["screens"][1], steps=[{"click": "#x"}]), M["screens"][2]]),
+                                                "http://h/", {"capture": "c1"})["S02"]
+        site_down = dict(site)
+        site.clear()
+        assert screen_fingerprints(M, "http://h/", {}) == {}, "server down: nothing is reused"
+        site.update(site_down)
+    finally:
+        g["served"] = real_served
+    sh = d / "reuse-shots"
+    sh.mkdir()
+    for sid in ("S01", "S02", "S03"):
+        (sh / (sid + ".png")).write_bytes(sid.encode())
+    (sh / "screens.json").write_text(json.dumps([{"id": "S01"}, {"id": "S02"}, {"id": "S03"}]))
+    fps = {"S01": "a", "S02": "b", "S03": "c"}
+    st = {"v": 1, "screens": {k: {"fp": fps[k], "png": sha(k.encode())} for k in fps}}
+    assert reuse_plan(M, fps, st, sh) == (["S01", "S02", "S03"], [])
+    assert reuse_plan(M, dict(fps, S02="x"), st, sh) == (["S01", "S03"], ["S02"]), "fingerprint changed"
+    (sh / "S03.png").write_bytes(b"other")
+    assert reuse_plan(M, fps, st, sh) == (["S01", "S02"], ["S03"]), "image changed outside this command"
+    (sh / "S03.png").write_bytes(b"S03")
+    (sh / "screens.json").write_text(json.dumps([{"id": "S01"}, {"id": "S03"}]))
+    assert reuse_plan(M, fps, st, sh)[1] == ["S02"], "no entry in screens.json"
+    assert reuse_plan(M, fps, {}, sh)[0] == [] and reuse_plan(M, {}, st, sh)[0] == [], "no state, no fingerprint"
     shutil.rmtree(e, ignore_errors=True)
     shutil.rmtree(d, ignore_errors=True)
     print("pkg.py selftest OK")
@@ -1334,6 +1559,7 @@ def main():
     c.add_argument("--shots", required=True)
     c.add_argument("--base", default="http://localhost:8791/")
     c.add_argument("--only", default="")
+    c.add_argument("--force", action="store_true", help="capture every screen, even those whose fingerprint and image did not change")
     c.add_argument("--app", default="", help="app id: token names from its DS profile (apps[].ds); default manifest.app")
     c.add_argument("--threshold", type=float, default=0.001,
                    help="share of different pixels that marks a screen as changed (default 0.1%%)")

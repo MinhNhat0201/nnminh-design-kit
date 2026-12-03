@@ -370,6 +370,28 @@ def main():
             after = {p.name: p.stat().st_mtime_ns for p in shots.glob("*.png")}
             check(after["S02.png"] != before["S02.png"] and after["S01.png"] == before["S01.png"]
                   and after["S03.png"] == before["S03.png"] and "Wrote 1 screen" in out, "capture --only: one image rewritten", out)
+            # 0.13: the same code captured twice runs capture.js once; a change captures only the screens it touches
+            PK = [PY, S / "handoff/scripts/pkg.py", "capture", "--manifest", manifest, "--shots", shots, "--base", base]
+            ch0, before = (shots / "changed.json").read_text(), {p.name: p.stat().st_mtime_ns for p in shots.glob("*.png")}
+            out = run(PK, d)
+            after = {p.name: p.stat().st_mtime_ns for p in shots.glob("*.png")}
+            check("0 captured, 3 reused" in out and after == before and (shots / "changed.json").read_text() == ch0 and "kept" in out,
+                  "capture: a second call for the same code captures nothing and keeps changed.json", out)
+            settings = pkg / "prototype/settings/index.html"
+            orig_settings = settings.read_text()
+            settings.write_text(orig_settings + "\n<!-- e2e: changed after the capture -->\n")
+            out = run(PK, d)
+            after2 = {p.name: p.stat().st_mtime_ns for p in shots.glob("*.png")}
+            chj = json.loads((shots / "changed.json").read_text())
+            check("1 captured, 2 reused" in out and after2["S03.png"] != after["S03.png"] and after2["S01.png"] == after["S01.png"]
+                  and after2["S02.png"] == after["S02.png"] and chj["new"] == [],
+                  "capture: a changed page captures only its own screens", out)
+            settings.write_text(orig_settings)
+            out = run(PK + ["--force"], d)
+            check("3 captured, 0 reused" in out, "capture --force: every screen again", out)
+            (shots / "S01.png").write_bytes((shots / "S01.png").read_bytes() + b"x")   # an image changed outside this command
+            out = run(PK, d)
+            check("1 captured, 2 reused" in out, "capture: an image changed outside this command is captured again", out)
             # capture: reload after a hash-only goto (K-F10), short state with noWait + at (K-F11), pointer/focus reset (K-B1)
             write(pkg / "k-test/k.html", "<!doctype html><html><head><style>#hov{background:rgb(1,2,3);color:rgb(1,2,3)}"
                   "#hov:hover{background:rgb(4,5,6)}#hov:focus{color:rgb(7,8,9)}</style></head><body>"
