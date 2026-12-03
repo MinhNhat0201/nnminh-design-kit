@@ -769,6 +769,26 @@ def main():
                   "validate: theme values go through setTheme when set (K-F19)", json.dumps(res["items"])[:2000])
             check(("Compared with run %s" % r1.name) in rep and "carried over" in rep and "| new |" in rep,
                   "validate: report marks rows new or carried over since the previous run (K-B7)", rep[:3000])
+            # status: is the latest report still about the app as it is now (0.13)
+            ST = [PY, S / "validate/scripts/validation.py", "status", "--app", "acme-web", "--dir", vd]
+            out = run(ST, d, expect=1)
+            check(out.startswith("stale") and "partial run" in out and "rule checks skipped" in out,
+                  "validate status: a run with fewer viewports, modes or rules is partial, never fresh", out)
+            out = run(ST[:-1] + [d / "valdir-none"], d, expect=1)
+            check(out.startswith("none"), "validate status: no report yet is none", out)
+            time.sleep(1.1)   # run folders are named by the second
+            run([PY, S / "validate/scripts/validation.py", "run", "--app", "acme-web", "--dir", vd, "--url", base2 + "index.html",
+                 "--axe", d / "axe-x"], d, expect=1)
+            out = run(ST, d, expect=2)   # default viewports and modes, rules on: fresh; the stub axe finding is a Fail, so exit 2
+            check(out.startswith("fresh") and "Fail 0" not in out,
+                  "validate status: a default run is fresh; fresh with a Fail exits 2", out)
+            app_file = d / "apps/acme-web/index.html"
+            app_file.write_text(app_file.read_text() + "\n<!-- edited after the run -->\n")
+            out = run(ST, d, expect=1)
+            check(out.startswith("stale") and "changed apps/acme-web/index.html" in out,
+                  "validate status: a changed file of the app makes the report stale, and names the file", out)
+            fpj = json.loads((sorted(vd.glob("2*/"))[-1] / "report.json").read_text())["fingerprint"]
+            check(fpj["files"] and fpj["params"]["rules"] is True and fpj["kit"], "validate run: report.json carries the fingerprint", json.dumps(fpj)[:600])
         finally:
             srv2.shutdown()
 

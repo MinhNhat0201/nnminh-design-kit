@@ -52,7 +52,7 @@ Layers in step 4 are injected into the built HTML (`pkg.py layer --into dist/*.h
 
 ## Step 2. Checks before packaging
 Read results; never repeat a check another skill owns.
-- The `validate` report for the app is newer than the last change to the app and shows **Fail (0)**, with every "Needs a human" item answered. Missing, older or failing → run `validate` first; never package around it. (Page and console errors, overflow and accessibility are `validate`'s.)
+- `python3 skills/validate/scripts/validation.py status --app <id>` prints `fresh` with Fail 0 (exit 0), and every "Needs a human" item of that report is answered. `stale` or `none` (exit 1) → run `validate`; Fail (exit 2) → fix the app; never package around it. (Page and console errors, overflow and accessibility are `validate`'s.)
 - `python3 skills/review/scripts/audit_app.py <app>` shows nothing new in the app (hard-coded values, the DS version label).
 - List every local component (`kit.config.json > local.prefix`) so BA knows.
 

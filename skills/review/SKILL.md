@@ -87,7 +87,7 @@ Limits of the static scan (state them in the report): native controls are judged
 
 Chromium is assumed installed; never run `playwright install`.
 
-**Page and console errors, horizontal overflow, light and dark, brands, text size 200 %, accessibility and focus belong to `validate`.** This skill never repeats them. Run `python3 <kit>/skills/validate/scripts/validation.py run --app <id>` for each app, or read its latest report (`<paths.validation>/<app>/<run>/report.md`) when that report is newer than the last change to the app; read the summary line first and open the report only for Fail or "Needs a human" rows. The component measure below is the only browser check this skill owns.
+**Page and console errors, horizontal overflow, light and dark, brands, text size 200 %, accessibility and focus belong to `validate`.** This skill never repeats them. For each app run `python3 <kit>/skills/validate/scripts/validation.py status --app <id>`: `fresh` → read its latest report (`<paths.validation>/<app>/<run>/report.md`); `stale` or `none` → `python3 <kit>/skills/validate/scripts/validation.py run --app <id>`. Read the summary line first and open the report only for Fail or "Needs a human" rows. The component measure below is the only browser check this skill owns.
 
 **Component compliance by real measures** (tells a harmless override from one that changes values). Serve the project folder (`python3 -m http.server 8765`), then:
 

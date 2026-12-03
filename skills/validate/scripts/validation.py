@@ -82,6 +82,14 @@ Every command takes --dir <folder>: plan, runs and baseline there instead of <pa
       an array of selectors (every region that matches). --dir: the report folder (default <paths.validation>/<app>/parity with --app); --plan: default
       <dir>/plan.json, else <paths.validation>/<app>/plan.json. The two runs (a/, b/) and diffs/ go to the report folder,
       or with --artifacts (default validate.artifactsDir) to <artifacts>/<app>/parity, outside the repository.
+  validation.py status --app <id> [--dir <dir>] [--waivers <file>]
+      Is the latest report still about the app as it is now? Prints one line: "fresh", "stale" or "none", the run, the Fail,
+      Needs-a-human and Skipped counts and, when stale, why (which app files changed, plan or waivers changed, DS version or
+      bundle changed, kit version changed, partial run). The fingerprint that `run` writes into report.json is compared with
+      the files now: every file of the app (apps[].path, its build output and host pages; node_modules, .git and the kit's own
+      result folders left out), plan.json, waivers.json, the DS version, label and CSS bundle, the kit version, and the run
+      parameters (a run with fewer viewports or modes than the defaults, or with --no-rules, is partial, so never fresh).
+      Exit code: 0 = fresh and Fail (0); 1 = stale or none; 2 = fresh with Fail. Never opens a browser.
   validation.py baseline --app <id> [--run <run folder>]
       Accept the screenshots of a run (default: the latest) as the new baseline. Only after a human looked.
   validation.py report --app <id> [--run <run folder>] [--waivers <file>] [--compare <run|report.json|none>]
@@ -100,6 +108,7 @@ import argparse
 import contextlib
 import datetime as dt
 import difflib
+import hashlib
 import io
 import json
 import os
@@ -733,7 +742,8 @@ def write_report(cfg, app_id, run, res, diffs, waivers=(), prev=None):
     shots, dd = run_dirs(run, res)
     lines += ["## " + T("shotsTitle"), "", T("shotsNote"), "", T("shotsWhere", shots=shown(cfg, shots), diffs=shown(cfg, dd)), ""]
     report = {"app": app_id, "run": run.name, "shotsDir": shown(cfg, shots), "diffsDir": shown(cfg, dd), "fail": fail, "review": review,
-              "known": known, "skipped": skipped, "outsideScope": outside, "diffs": diffs, "compare": cmp_}
+              "known": known, "skipped": skipped, "outsideScope": outside, "diffs": diffs, "compare": cmp_,
+              "fingerprint": res.get("fingerprint")}
     (run / "report.md").write_text("\n".join(lines), encoding="utf-8")
     (run / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     return fail, review, skipped
@@ -836,6 +846,198 @@ def rules_in_scope(results, scope="app"):
     return results
 
 
+# ---------- fingerprint: is the report still about the app as it is now? ----------
+FP_SKIP_DIRS = {"node_modules", ".git", ".hg", ".svn", "__pycache__", ".cache", ".vite", ".turbo", ".parcel-cache"}
+FP_MAX_LISTED = 3000          # more files than this: only the total hash is kept, not the list
+DEFAULT_VIEWPORTS = "390,768,1280"
+
+
+def sha(data):
+    return hashlib.sha1(data).hexdigest()[:16]
+
+
+def file_sha(p):
+    return sha(Path(p).read_bytes())
+
+
+def kit_version():
+    try:
+        return json.loads((KIT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8")).get("version") or "?"
+    except (OSError, ValueError):
+        return "?"
+
+
+def skip_paths(cfg):
+    """Folders the kit writes into (validation runs, audits, handoff, artifacts, --dir): never part of the app's fingerprint."""
+    root = Path(cfg["_root"]).resolve()
+    vals = list((cfg.get("paths") or {}).values()) + [(cfg.get("handoff") or {}).get("dir"), (cfg.get("validate") or {}).get("artifactsDir")]
+    out = {(Path(v) if Path(v).is_absolute() else root / v).resolve() for v in vals if isinstance(v, str) and v}
+    if OUT_DIR:
+        out.add(Path(OUT_DIR).resolve())
+    return out
+
+
+def app_roots(cfg, app):
+    """Files and folders that make up the app as it is tested: its folder, build output, and for a page app its host pages."""
+    root = Path(cfg["_root"])
+    rels = ([app["path"]] if app.get("path") else []) + kitconf.outputs(app)
+    if app.get("type") == "page":
+        rels += list(app.get("usedBy") or [])
+        f = page_entry(cfg, app)
+        if f:
+            rels.append(str(f))
+    out = []
+    for r in rels:
+        p = Path(r) if Path(r).is_absolute() else root / r
+        if p.exists() and p not in out:
+            out.append(p)
+    return out
+
+
+def app_files(cfg, app):
+    """{path from the project root: sha1} of every file of the app."""
+    root, skip, files = Path(cfg["_root"]).resolve(), skip_paths(cfg), {}
+
+    def add(p):
+        rp = p.resolve()
+        if any(rp == s_ or s_ in rp.parents for s_ in skip):
+            return
+        try:
+            key = rp.relative_to(root).as_posix()
+        except ValueError:
+            key = rp.as_posix()
+        if key not in files:
+            try:
+                files[key] = file_sha(rp)
+            except OSError:
+                pass
+
+    for base in app_roots(cfg, app):
+        if base.is_file():
+            add(base)
+            continue
+        for dp, dn, fn in os.walk(base):
+            dn[:] = sorted(d for d in dn if d not in FP_SKIP_DIRS and (Path(dp) / d).resolve() not in skip)
+            for f in sorted(fn):
+                add(Path(dp) / f)
+    return files
+
+
+def ds_part(cfg):
+    ds = cfg.get("_ds") or {}
+    try:
+        label = kitconf.version_label(cfg)
+    except (KeyError, ValueError, TypeError, IndexError):
+        label = None
+    out = {"version": ds.get("version"), "label": label, "bundle": None}
+    b = (ds.get("css") or {}).get("bundle")
+    if b and "://" not in b:   # the DS CSS an app imports lives outside the app folder
+        for base in (cfg.get("_ds_dir"), cfg.get("_root")):
+            if base and (Path(base) / b).is_file():
+                out["bundle"] = file_sha(Path(base) / b)
+                break
+    return out
+
+
+def screen_hashes(cfg, plan_path, files):
+    """{screen id: sha1 of its own page file} for the plan screens whose route names a file of the app; hash-only routes
+    (one file for every screen) are left out, the app hash covers them."""
+    try:
+        plan = json.loads(Path(plan_path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    root, out = Path(cfg["_root"]).resolve(), {}
+    for sc in plan.get("screens") or []:
+        page = re.split(r"[#?]", str(sc.get("route") or ""), maxsplit=1)[0].strip("/")
+        if not page or not sc.get("id"):
+            continue
+        for key in (page, *(f"{r}/{page}" for r in {(a.get("path") or "").strip("/") for a in cfg.get("apps") or []} if r)):
+            if key in files:
+                out[sc["id"]] = files[key]
+                break
+    return out
+
+
+def run_params(a, modes, url):
+    return {"viewports": sorted(int(x) for x in str(a.viewports).split(",") if x.strip()), "modes": list(modes),
+            "rules": not a.no_rules, "url": url}
+
+
+def fingerprint(cfg, app, plan_path, waivers_path_, params):
+    files = app_files(cfg, app)
+    fp = {"v": 1, "kit": kit_version(), "plan": file_sha(plan_path) if Path(plan_path).is_file() else None,
+          "waivers": file_sha(waivers_path_) if Path(waivers_path_).is_file() else None, "ds": ds_part(cfg), "params": params,
+          "fileCount": len(files), "appHash": sha("\n".join("%s %s" % kv for kv in sorted(files.items())).encode())}
+    if len(files) <= FP_MAX_LISTED:
+        fp["files"] = files
+    fp["screens"] = screen_hashes(cfg, plan_path, files)
+    return fp
+
+
+def _names(xs, n=3):
+    xs = sorted(xs)
+    return ", ".join(xs[:n]) + (" (+%d more)" % (len(xs) - n) if len(xs) > n else "")
+
+
+def partial_reasons(cfg, params):
+    """A run that checked less than the defaults cannot stand for the whole prototype."""
+    r, (_, modes, _) = [], mode_setup(cfg)
+    if sorted(params.get("viewports") or []) != sorted(int(x) for x in DEFAULT_VIEWPORTS.split(",")):
+        r.append("partial run: viewports %s (default %s)" % (",".join(map(str, params.get("viewports") or [])), DEFAULT_VIEWPORTS))
+    if sorted(params.get("modes") or []) != sorted(modes):
+        r.append("partial run: modes %s (default %s)" % (",".join(params.get("modes") or []), ",".join(modes)))
+    if params.get("rules") is False:
+        r.append("partial run: rule checks skipped (--no-rules)")
+    return r
+
+
+def stale_reasons(cur, old):
+    """Why a report no longer describes the app: a list of short reasons, empty when it is still fresh."""
+    r = []
+    if old.get("kit") != cur["kit"]:
+        r.append("kit version %s -> %s" % (old.get("kit"), cur["kit"]))
+    if old.get("appHash") != cur["appHash"]:
+        of, cf = old.get("files"), cur.get("files")
+        if of is not None and cf is not None:
+            ch = [k for k in cf if k in of and cf[k] != of[k]]
+            new, gone = [k for k in cf if k not in of], [k for k in of if k not in cf]
+            parts = [x for x in ("changed " + _names(ch) if ch else "", "added " + _names(new) if new else "",
+                                 "removed " + _names(gone) if gone else "") if x]
+            r.append("app files changed: " + "; ".join(parts))
+        else:
+            r.append("app files changed (%d files now, %d at the run)" % (cur["fileCount"], old.get("fileCount", 0)))
+    for k, what in (("plan", "plan.json"), ("waivers", "waivers.json")):
+        if old.get(k) != cur.get(k):
+            r.append("%s changed" % what)
+    od, cd = old.get("ds") or {}, cur["ds"]
+    if (od.get("version"), od.get("label")) != (cd.get("version"), cd.get("label")):
+        r.append("DS version %s -> %s" % (od.get("label") or od.get("version"), cd.get("label") or cd.get("version")))
+    if od.get("bundle") != cd.get("bundle"):
+        r.append("DS CSS bundle changed")
+    return r
+
+
+def cmd_status(cfg, a):
+    app = app_cfg(cfg, a.app)
+    d = vdir(cfg, a.app)
+    runs = sorted(p for p in d.glob("2*") if (p / "report.json").is_file()) if d.is_dir() else []
+    if not runs:
+        print("none · no validation report for %s yet (validation.py run --app %s)" % (a.app, a.app))
+        sys.exit(1)
+    run = runs[-1]
+    rep = json.loads((run / "report.json").read_text(encoding="utf-8"))
+    n = {k: len(rep.get(k) or []) for k in ("fail", "review", "skipped")}
+    old = rep.get("fingerprint")
+    if not old:
+        reasons = ["the report has no fingerprint (made by an older kit): run again"]
+    else:
+        cur = fingerprint(cfg, app, d / "plan.json", waivers_path(cfg, a), old.get("params") or {})
+        reasons = stale_reasons(cur, old) + partial_reasons(cfg, old.get("params") or {})
+    print("%s · run %s · Fail %d · Needs a human %d · Skipped %d%s" % (
+        "stale" if reasons else "fresh", run.name, n["fail"], n["review"], n["skipped"], " · " + "; ".join(reasons) if reasons else ""))
+    sys.exit(1 if reasons else 2 if n["fail"] else 0)
+
+
 def cmd_run(cfg, a):
     app = app_cfg(cfg, a.app)
     d = vdir(cfg, a.app)
@@ -850,6 +1052,7 @@ def cmd_run(cfg, a):
     axe = axe_path(cfg, a)
     run = d / dt.datetime.now().strftime("%Y%m%d-%H%M%S")
     run.mkdir(parents=True)
+    fp = fingerprint(cfg, app, plan, waivers_path(cfg, a), run_params(a, a.modes.split(",") if a.modes else modes, url))   # before the run: a later edit makes the report stale
     art = artifacts_root(cfg, a)
     shots = art / a.app / run.name / "shots" if art else run / "shots"   # screenshots outside the repository (K4-2)
     cmd = ["node", str(HERE / "validate.js"), "--url", url, "--plan", str(plan), "--out", str(run), "--shots", str(shots),
@@ -869,6 +1072,8 @@ def cmd_run(cfg, a):
         sys.stdout.write(p.stderr[-2000:])
         die("browser run failed")
     res = json.loads((run / "results.json").read_text(encoding="utf-8"))
+    res["fingerprint"] = fp
+    (run / "results.json").write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
     if art:
         res.update(shotsDir=str(shots), diffsDir=str(shots.parent / "diffs"))
         (run / "results.json").write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -1439,6 +1644,74 @@ def selftest():
     assert run_dirs(d / "r1", {}) == (d / "r1" / "shots", d / "r1" / "diffs")
     cfg = {"validate": {"touchTarget": {"default": 44, "desktop": 24}}, "_ds": {"touchTarget": {"tablet": 40}}}
     assert touch_min(cfg, {}) == 44 and touch_min(cfg, {"platform": "desktop"}) == 24 and touch_min(cfg, {"platform": "tablet"}) == 40
+    # fingerprint and status: temp project, no browser
+    import tempfile, types
+    global OUT_DIR
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        for rel, txt in (("apps/a/index.html", "<p>one</p>"), ("apps/a/app.js", "1"), ("apps/a/node_modules/x/i.js", "dep"),
+                         ("apps/a/sub/page.html", "<p>page</p>"), ("ds/acme.css", "a{}"), ("docs/validation/a/plan.json",
+                         json.dumps({"screens": [{"id": "S01", "route": ""}, {"id": "S02", "route": "sub/page.html#/x"}]}))):
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text(txt, encoding="utf-8")
+        cfg = {"_root": str(root), "_ds_dir": str(root / "ds"), "stack": "html", "paths": {"validation": "docs/validation"},
+               "apps": [{"id": "a", "path": "apps/a"}],
+               "_ds": {"version": "1.0.0", "label": "Acme", "version_label": {"text": "{label} {version}", "meta": "ds-version"},
+                       "css": {"bundle": "acme.css"}, "theming": {"mode": {"attr": "data-mode", "values": ["light", "dark"]}}}}
+        OUT_DIR = None
+        app = app_cfg(cfg, "a")
+        plan, wv = root / "docs/validation/a/plan.json", root / "docs/validation/a/waivers.json"
+        ns = types.SimpleNamespace(viewports=DEFAULT_VIEWPORTS, no_rules=False, waivers=None, app="a")
+        params = run_params(ns, ["light", "dark"], "http://x/")
+        fp1 = fingerprint(cfg, app, plan, wv, params)
+        assert "apps/a/node_modules/x/i.js" not in fp1["files"] and "docs/validation/a/plan.json" not in fp1["files"], fp1["files"]
+        assert set(fp1["files"]) == {"apps/a/index.html", "apps/a/app.js", "apps/a/sub/page.html"} and fp1["screens"] == {"S02": fp1["files"]["apps/a/sub/page.html"]}, fp1
+        assert fingerprint(cfg, app, plan, wv, params)["appHash"] == fp1["appHash"] and not stale_reasons(fingerprint(cfg, app, plan, wv, params), fp1)
+        assert not partial_reasons(cfg, params)
+        assert len(partial_reasons(cfg, run_params(types.SimpleNamespace(viewports="390", no_rules=True), ["light"], ""))) == 3
+        (root / "apps/a/app.js").write_text("2", encoding="utf-8")
+        (root / "apps/a/new.css").write_text("x", encoding="utf-8")
+        r = stale_reasons(fingerprint(cfg, app, plan, wv, params), fp1)
+        assert len(r) == 1 and "changed apps/a/app.js" in r[0] and "added apps/a/new.css" in r[0], r
+        (root / "apps/a/app.js").write_text("1", encoding="utf-8")
+        (root / "apps/a/new.css").unlink()
+        wv.write_text("[]", encoding="utf-8")
+        plan.write_text(plan.read_text(encoding="utf-8") + " ", encoding="utf-8")
+        cfg["_ds"]["version"] = "1.1.0"
+        (root / "ds/acme.css").write_text("b{}", encoding="utf-8")
+        r = stale_reasons(fingerprint(cfg, app, plan, wv, params), fp1)
+        assert sorted(x.split(" ")[0] for x in r) == ["DS", "DS", "plan.json", "waivers.json"], r
+        cfg["_ds"]["version"] = "1.0.0"
+        (root / "ds/acme.css").write_text("a{}", encoding="utf-8")
+        plan.write_text(plan.read_text(encoding="utf-8").rstrip(), encoding="utf-8"); wv.unlink()
+        # status: no report, fresh, fresh with a Fail, stale, partial, report without a fingerprint
+        def status(a_=None):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                try:
+                    cmd_status(cfg, a_ or ns)
+                except SystemExit as e:
+                    return e.code, buf.getvalue().strip()
+        code, out = status()
+        assert code == 1 and out.startswith("none"), (code, out)
+        rd = root / "docs/validation/a/20260101-000000"
+        rd.mkdir()
+        fp1 = fingerprint(cfg, app, plan, wv, params)
+        (rd / "report.json").write_text(json.dumps({"fail": [], "review": [1, 2], "skipped": [1], "fingerprint": fp1}), encoding="utf-8")
+        code, out = status()
+        assert code == 0 and out.startswith("fresh · run 20260101-000000 · Fail 0 · Needs a human 2 · Skipped 1"), (code, out)
+        (rd / "report.json").write_text(json.dumps({"fail": [1], "review": [], "skipped": [], "fingerprint": fp1}), encoding="utf-8")
+        assert status()[0] == 2
+        (root / "apps/a/index.html").write_text("<p>two</p>", encoding="utf-8")
+        code, out = status()
+        assert code == 1 and out.startswith("stale") and "changed apps/a/index.html" in out, (code, out)
+        (root / "apps/a/index.html").write_text("<p>one</p>", encoding="utf-8")
+        assert status()[0] == 2
+        (rd / "report.json").write_text(json.dumps({"fail": [], "review": [], "skipped": [], "fingerprint": dict(fp1, params=dict(params, rules=False))}), encoding="utf-8")
+        code, out = status()
+        assert code == 1 and "partial run: rule checks skipped" in out, (code, out)
+        (rd / "report.json").write_text(json.dumps({"fail": [], "review": [], "skipped": []}), encoding="utf-8")
+        assert status()[0] == 1 and "no fingerprint" in status()[1]
     print("validation.py selftest OK")
 
 
@@ -1478,6 +1751,9 @@ def main():
     p.add_argument("--threshold", type=float, help="percent of pixels (default plan.threshold, validate.threshold, 0.5)")
     p.add_argument("--min-pixels", type=int, help="fewer changed pixels never differ, e.g. anti-aliasing noise (default plan.minPixels, "
                                                  "validate.minPixels, 100: the same as run)")
+    p = sub.add_parser("status", help="is the latest report still about the app as it is now? (fresh / stale / none)")
+    p.add_argument("--app", required=True)
+    p.add_argument("--waivers", help="waivers file used by the run (default <dir>/waivers.json)")
     p = sub.add_parser("baseline", help="accept a run's screenshots as baseline"); p.add_argument("--app", required=True); p.add_argument("--run")
     p = sub.add_parser("report", help="rebuild the report of a run")
     p.add_argument("--app", required=True); p.add_argument("--run"); p.add_argument("--threshold", type=float)
@@ -1504,7 +1780,8 @@ def main():
         cfg = load(require=False, app=a.app) or {"language": "en", "_root": os.getcwd(), "_ds": {}}
     else:
         cfg = load(app=a.app)  # the app's own DS profile (apps[].ds): theming attributes, touch targets
-    {"init": cmd_init, "run": cmd_run, "baseline": cmd_baseline, "report": cmd_report, "parity": cmd_parity}[a.cmd](cfg, a)
+    {"init": cmd_init, "run": cmd_run, "baseline": cmd_baseline, "report": cmd_report, "parity": cmd_parity,
+     "status": cmd_status}[a.cmd](cfg, a)
 
 
 if __name__ == "__main__":
