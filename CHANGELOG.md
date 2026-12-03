@@ -33,7 +33,7 @@ Wireflow
 
 Limits
 - Reuse by fingerprint helps multi-page apps; a single-file app is one screen set in one file. Files the page builds at run time (a `fetch` of a computed name) are not in the fingerprint: use `--force`. Plain links to other pages are not followed. A second call within one version lists only the newest changes in `changed.json`.
-- Project `extraChecks` or rules that parse the stdout of `audit_app.py`, `pkg.py capture` or `validation.py run` need `--verbose`.
+- A project script or rule that parses the stdout of `audit_app.py`, `pkg.py capture` or `validation.py run` needs `--verbose`. `review.extraChecks` is not affected: the kit runs those commands itself and does not read the stdout of `audit_app.py`.
 
 Docs: `skills/validate/SKILL.md` ("Is the report still current?"), `review`, `handoff`, `annotate`, `prototype`, `define`, `templates/CLAUDE.md`, site version.
 
