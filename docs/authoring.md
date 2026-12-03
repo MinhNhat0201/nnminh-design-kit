@@ -51,6 +51,8 @@ Refer to another skill by its bare name in backticks (`handoff`). Users call ski
 - `--help` works and lists every command. Exit code 1 on error, with a line that starts with `ERROR:`.
 - New logic (branches, parsing, path or URL handling) gets a runnable check: a `--selftest` command of the script (pure functions, temp folders, no network), and a case in `tests/e2e.py` when it needs a browser or several scripts together. Run `python3 tests/e2e.py` before a release.
 - New config keys get a default in `scripts/kitconf.py` and `scripts/kitconf.js` that keeps the earlier behaviour, a row in `docs/config.md`, and a check in `kitconf.py check` when a wrong value would fail late.
+- Output: a script that an agent runs prints three lines or fewer by default (totals, where the problems are, the path of a file with the detail) and keeps the earlier full output behind `--verbose`. A failure always prints its cause.
+- One owner per check: a browser check lives in `validate`, a hard-coded value in `review/scripts/audit_app.py`. Another skill reads the owner's result (`validation.py status`, the report) and does not run the check again. A screenshot is taken once per handoff, by `pkg.py capture`.
 - Scripts never commit, push, publish or send anything.
 
 ## Placeholders
