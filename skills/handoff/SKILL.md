@@ -51,10 +51,9 @@ No answers available (unattended run): need items 1, and 4 + 5 for a feature. Ch
 Layers in step 4 are injected into the built HTML (`pkg.py layer --into dist/*.html`), not into source.
 
 ## Step 2. Checks before packaging
-- Latest `validate` report for the app is newer than the last change and shows **Fail (0)**, with every "Needs a human" item answered. Missing or failing → run `validate` first; never package around it.
-- No hex, `rgb()` or hard-coded values where a DS token exists (`ds.json > tokens.prefix`).
-- Footer version label matches the DS version.
-- No console errors (blocked web fonts in a sandbox are fine).
+Read results; never repeat a check another skill owns.
+- The `validate` report for the app is newer than the last change to the app and shows **Fail (0)**, with every "Needs a human" item answered. Missing, older or failing → run `validate` first; never package around it. (Page and console errors, overflow and accessibility are `validate`'s.)
+- `python3 skills/review/scripts/audit_app.py <app>` shows nothing new in the app (hard-coded values, the DS version label).
 - List every local component (`kit.config.json > local.prefix`) so BA knows.
 
 ## Step 3. Scope filter *(feature mode)*
@@ -79,12 +78,14 @@ Layers in step 4 are injected into the built HTML (`pkg.py layer --into dist/*.h
 Scan the UI and fill `requirements/checklist-feature.csv` (header written by `pkg.py init`): code (F01…), feature, group, screen/location, behaviour, inputs, expected result, status (full, demo, mock), dependencies. Mark mock data clearly. Add "Out of scope" rows (feature mode: also what step 3 dropped) and Figma deviations. Unsure: "needs confirmation", never guess.
 
 ## Step 6. Spec *(feature mode: required; whole app: only with a spec or on request)*
-Run `annotate` on the package prototype. The spec is Markdown in `spec/`; `design-spec.html` only when someone needs a visual copy. Make sure that:
+Run `annotate` on the package prototype; it owns the spec, the flows and the pin styles. Its capture (step 3) is `pkg.py capture --manifest manifest.js --shots shots --base <served package prototype>`: 2x captures in `shots/`, and `shots/changed.json` lists new and changed screens (look at only those). The same capture serves step 8; never capture a second time for the package. First kit run on a board built from an earlier package (no previous kit capture): add `--baseline <screens.json or image folder of that package>`, so `changed.json` compares with the delivered version and says why. `--only S05,S07` re-captures just those screens. Every iframe a step or pin uses must be in `manifest.frames` (capture stops otherwise).
+
+The package must have:
 - `spec/index.md` starts with name, version, date, packager, relative prototype path (`prototype.html` or `prototype/<entry>`), DS version label.
-- **Wireflow** (feature: required): `spec/flows.md` (text per flow, Mermaid) and `requirements/flows.json`. Flows confirmed in step 0. Each flow has a demo link (`url` in `flows.json`; `deploy.site` when deployed). (b): edges leaving the scope end at an "Out of scope" box. (c): no edges out. Unverified edges are dashed and listed as "needs confirmation".
+- **Flows** (feature: required): `spec/flows.md` and `requirements/flows.json`, the flows confirmed in step 0 (format and edge rules: `annotate` step 6). Each flow has a demo link (filled in step 8). (b): edges leaving the scope end at an "Out of scope" box. (c): no edges out.
 - Sections "Prototype entry points" and "Out of scope" ((b): still visible, toast on click; (c): the hide list table).
-- **Multi-page:** `spec/cross-page.md` under the wireflow: pages and routes, data hand-over, direct-open behaviour, shared state. Entry points name file and route (`prototype/<page>.html#/…`).
-- **Style per pin** (required): computed style at the captured state, written as DS token names, never raw values when a token exists: element and component (class, variant, size); colours, radius, shadow, type, sizes, spacing, icons; states present (default, hover, focus, active, disabled, error, empty; "not captured" otherwise); with a baseline, "Style change" lines `property: before → after`, "New", or "No style change"; local components and untokenised values flagged.
+- **Multi-page:** `spec/cross-page.md` under the flows: pages and routes, data hand-over, direct-open behaviour, shared state. Entry points name file and route (`prototype/<page>.html#/…`).
+- **Style per pin** (required): as `annotate` step 7 says, in DS token names; with a baseline, "Style change" lines `property: before → after`, "New" or "No style change"; local components and untokenised values flagged.
 
 ## Step 7. Appendices
 1. **Feature list:** step 5.
@@ -96,11 +97,9 @@ Run `annotate` on the package prototype. The spec is Markdown in `spec/`; `desig
 CSV files are UTF-8 with BOM (Excel).
 
 ## Step 8. Wireflow on Figma (required with a spec, before zipping)
-1. `pkg.py capture --manifest manifest.js --shots shots --base <served package prototype>`: 2x captures, `shots/changed.json` lists new and changed screens. Look at only those. First kit run on a board built from an earlier package (no previous kit capture): add `--baseline <screens.json or image folder of that package>`, so the list compares with the delivered version (route, pin styles, pixels; images at another scale are resized) and `changed.json` says why. Routes in `screens.json` keep the query of the last `goto` (`?demo=1`). `--only S05,S07` re-captures just those screens. Every iframe a step or pin uses must be in `manifest.frames` (capture stops otherwise); older frame-prefixed steps (`fclick`) are read as `click` + `in`.
-2. Run `wireflow` with the PNGs of `shots/` and `requirements/flows.json`. Page name contains `[<code>] <feature>`; board name `Wireflow · <feature> v<version>`. Later versions: **update in place, keep the board node**, replace only changed screens (sent links must not break). Never delete or move content the kit did not create.
-3. Map screen → node into `pkg.json` (`figma_file`, `figma_board`, `figma`): run the `mapjs` code from `wireflow`'s `figma_wireflow.py` in `use_figma`, save the result, then `figma_wireflow.py setmap --config pkg.json --json <result> --file <fileKey>`. Fill the demo links with `wireflow`'s `demo_links.py fill` (captures of the package copy: add `--page-root prototype` when the package folder was served, so links keep the page folder). It writes `flows.json` and the "Open demo:" line under each flow heading of `spec/flows.md` (`--md` for another path); a flow without a heading is a WARN to fix by hand.
-4. With `handoff.figmaRequired`, `pkg.py finalize` stops with an ERROR while `figma_file` is missing or a screen has no node. `--allow-missing-figma` only when the user accepts a draft: `pkg.json > status` becomes `awaiting-figma` (screens in `awaiting_figma`, spec lines "Figma: <not on the board yet>"). Never send a package in that state.
-5. **Awaiting Figma** (a new screen in a patch version, board not updated yet). Order: `handoff` (finalize `--allow-missing-figma`, draft) → `wireflow` (add or replace the cards, `setmap`) → `pkg.py relink --pkg "<package>" --config pkg.json --zip` → `share`. `relink` only writes the Figma links (screens.json, spec "Figma:" lines and Figma columns, AGENTS board link), sets `status: "final"` and rebuilds the zip; it stops while a screen still has no node. Draft the email only after `relink` (the zip changes).
+1. Run `wireflow` with the images in `shots/` (step 6) and `requirements/flows.json`: a new board, or `update` for a later version (in place, board node kept, only changed screens replaced; `changed.json` says which). Page and board names, demo links and the `setmap` that writes `figma_file`, `figma_board` and `figma` into `pkg.json` are `wireflow`'s steps; for the demo links add `--page-root prototype` when the package folder was served, so links keep the page folder.
+2. With `handoff.figmaRequired`, `pkg.py finalize` stops with an ERROR while `figma_file` is missing or a screen has no node. `--allow-missing-figma` only when the user accepts a draft: `pkg.json > status` becomes `awaiting-figma` (screens in `awaiting_figma`, spec lines "Figma: <not on the board yet>"). Never send a package in that state.
+3. **Awaiting Figma** (a new screen in a patch version, board not updated yet). Order: `handoff` (finalize `--allow-missing-figma`, draft) → `wireflow` (add or replace the cards, `setmap`) → `pkg.py relink --pkg "<package>" --config pkg.json --zip` → `share`. `relink` only writes the Figma links (screens.json, spec "Figma:" lines and Figma columns, AGENTS board link), sets `status: "final"` and rebuilds the zip; it stops while a screen still has no node. Draft the email only after `relink` (the zip changes).
 
 ## Step 9. Zip
 1. Name: `pkg.py name --config pkg.json` (from `handoff.zipName`); the folder inside has the same name. The version is in `README.md` and the changelog, not in the name. Layout and README tables: [package-layout.md](references/package-layout.md).

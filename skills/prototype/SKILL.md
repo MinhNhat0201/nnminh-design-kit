@@ -64,33 +64,17 @@ Write the least code that does the job: no new helper, wrapper or option nobody 
 
 Table: `element | DS component (class / React / Vue name, variant) | match level`.
 
-| Match level | Action |
-|---|---|
-| Available | Use it as is |
-| Close | Use the nearest variant or compose existing components; record the remaining difference |
-| Tokens only | Tokens exist, no component → gate (step 4) |
-| Missing | Nothing in the DS → gate (step 4) |
-
-For anything not Available, classify it:
-- (a) **Missing component:** a new role (stepper, timeline, kanban card).
-- (b) **Missing variant or state** of an existing component (tag with close button, input with prefix).
-- (c) **Layout or interaction pattern** built only from existing components (list-detail split, command bar, drop zone).
-
-Try composing before you call something missing. Type (c) is almost always buildable from DS components plus spacing, radius and surface tokens. Only (a) and (b) really need the DS to grow.
+Match levels (Available / Close / Tokens only / Missing) and the classification of what is not Available ((a) missing component, (b) missing variant or state, (c) layout or interaction pattern): [references/ds-fit.md](references/ds-fit.md). Tokens only and Missing go through the gate (step 4).
 
 ## Step 4. Component gate (mandatory)
 
 For every Tokens only / Missing element, and every significant Close one: **stop before building that part** and ask with AskUserQuestion (at most 4 questions per round).
 Each question states: proposed name, role, where it sits in the image or flow, why the DS component is not enough, and the nearest DS alternative.
 
-| Option | What you do |
-|---|---|
-| **A. Compose existing** (first; mark "Recommended" when the gap is small or the element is type (c)) | Use the nearest DS component or compose DS components. Nothing new. |
-| **B. Local block** | Class prefix `local.prefix`, tokens only, inside a `/* <local.marker>: <name> */` block (one name per block; file location per stack below). Register it: `python3 <kit>/skills/contribute/scripts/registry.py update` (it runs `local.command.update` when the project sets one), then fill every **new and changed** entry in `local.registry` (title, kind, status, summary, where, vs_ds, decision with reason, decided_on; for a changed block also what changed and why). |
-| **C. Local + proposal to the DS** | Build as B, set `status: "propose"` and fill the `proposal` block `contribute` requires (name, type, purpose, anatomy, usage rules, tokens used and missing, version bump; variants, states, reused DS components, what is really missing). Then `registry.py ack <id>`. Each later change to the block: review the proposal and `ack` again. Unverified facts → "Unconfirmed: …", never empty, never guessed. |
+Options A (compose existing), B (local block) and C (local block plus a proposal to the DS), with the registry steps of B and C: [references/ds-fit.md](references/ds-fit.md). Mark A "Recommended" when the gap is small or the element is type (c). The file location of a local block per stack is in step 5.
 
 - The user wants to keep a distinctive look from the image (large radius, dense layout): say it is a deviation from DS tokens and let them decide here. Never copy it on your own.
-- Accepting a proposal into the DS is not this skill's job: `contribute` reviews it, `document` adds it to the DS, `sync` replaces the local block in apps.
+- Accepting a proposal into the DS is not this skill's job (see ds-fit.md).
 - Unattended: use A where possible, B only for what the prototype needs to run, keep building, and put every question at the top of the report.
 - Never change DS components or tokens from inside an app.
 

@@ -54,10 +54,11 @@ node skills/annotate/scripts/capture.js <manifest.js> <shots dir> http://localho
 - Scale 2 (device scale factor) so text stays sharp when zoomed; phone frames (390 px wide) use `scale: 3`. Pin positions are in %, measurements in CSS px.
 - Screens of one flow with `cont: 1` run in the same tab, so data handed between pages survives.
 - Each pin stores `style.props` (computed style) and `style.tokens` (DS token names with the same value, grouped by role; several names when several match: list them, do not pick for the designer).
-- `next` gives the exits (edges) of a screen; their positions become the rings on the wireflow.
+- `next` gives the exits (edges) of a screen: the edges of `flows.json` come from it (step 6).
 - After an `eval` that sets storage, a hash-only `goto` does not reload: add `reload: true` to the goto, or a `{ reload: 1 }` step.
 - Short states (skeleton, spinner): a hold flag the prototype reads is best; otherwise `noWait: true` on the goto/reload and `at: <ms>` on the screen.
 - Before each screenshot the pointer leaves the page and a focused button or link is blurred (`neutral: false` turns it off); a screen with a `hover` step keeps its pointer.
+- In a handoff package, capture through `pkg.py capture` (`handoff` step 6): it runs this same `capture.js` and also writes `changed.json`. Never capture twice for one package.
 - Chromium and Playwright must already be installed. Never run `playwright install`. If capture is impossible, stop and tell the user; never draw a substitute image.
 
 ## 4. Review every capture
@@ -74,7 +75,7 @@ Match in this order: (1) the spec names the screen, (2) spec keywords equal real
 The spec opens with the business flow: screens joined by arrows labelled with the action.
 1. **Flows** from the spec (BA steps) and the prototype (handlers, routes). Each flow: name, start, steps, branches (condition, error, cancel), end. Main flow first. A flow that only the prototype has is listed with the label "prototype only".
 2. **Edges**: source, action (exact label on screen), target, condition. Put them in the manifest `next`. An edge you cannot verify is still drawn, dashed, labelled "needs confirmation". Spec and prototype disagree: draw the prototype, record a "Deviation from spec". Unclear order: ask the user once with a proposed flow list.
-3. **Nodes**: one per screen state, with code, name, unit code, and a ring at each exit.
+3. **Nodes**: one per screen state, with code, name and unit code.
 4. **Cross-page edges** (`xpage` in screens.json) carry the label "Page change" and both files and routes. If a page behaves differently on direct open (no handed-over data), add a "Direct open" node and capture it.
 5. Branches go on their own row headed "From Sxx, when <condition>". A return to a known screen is a "Back to Sxx" chip, not a duplicate node.
 6. **Scope**: in a scoped handoff, edges that leave the feature end in an "Out of scope" box.

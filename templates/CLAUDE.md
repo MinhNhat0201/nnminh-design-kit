@@ -66,7 +66,7 @@ Which skill does what:
 ## 4. Components not in the DS
 
 - Reference images give layout, flow and content only. Never copy colours, fonts, radii, shadows or icons from them; rebuild with DS tokens and components.
-- Map every element to the catalogue: **Available** / **Close** (compose existing components) / **Tokens only** (tokens exist, no component) / **Missing**.
+- Map every element to the catalogue with a match level (Available / Close / Tokens only / Missing). Levels and options: `references/ds-fit.md` of the `prototype` skill.
 - Tokens only and Missing (and any significant Close): STOP and ask before building that part. Offer (A) compose existing components, (B) a local block, (C) a local block plus a proposal to the DS. The question format is in `prototype`.
 - Option B or C: class prefix `{{LOCAL_PREFIX}}`, tokens only, one block per component opened by a `{{LOCAL_MARKER}}: <name>` comment (`html`: a CSS comment in the app CSS; `react`/`vue`: a header comment in `src/components/local/<Name>`), then register it (section 4a).
 - Unattended run (nobody to answer): create no new component, build with (A) and put the warning at the top of the report.

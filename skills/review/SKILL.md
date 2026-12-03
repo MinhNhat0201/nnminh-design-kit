@@ -85,7 +85,9 @@ Limits of the static scan (state them in the report): native controls are judged
 
 ## Step 3. Browser checks (when the user wants a full measure)
 
-Standard checks with Playwright (Chromium is assumed installed; never run `playwright install`), main screens of each app: no `pageerror`, no console error except blocked web fonts; no horizontal scroll at 400, 768, 1280 px; light and dark (`ds.json > theming.mode`), at least two brands when the DS has several; text size 200 % for mobile or responsive apps.
+Chromium is assumed installed; never run `playwright install`.
+
+**Page and console errors, horizontal overflow, light and dark, brands, text size 200 %, accessibility and focus belong to `validate`.** This skill never repeats them. Run `python3 <kit>/skills/validate/scripts/validation.py run --app <id>` for each app, or read its latest report (`<paths.validation>/<app>/<run>/report.md`) when that report is newer than the last change to the app; read the summary line first and open the report only for Fail or "Needs a human" rows. The component measure below is the only browser check this skill owns.
 
 **Component compliance by real measures** (tells a harmless override from one that changes values). Serve the project folder (`python3 -m http.server 8765`), then:
 
@@ -104,7 +106,7 @@ Record numbers; do not capture the whole app.
 
 ## Step 3b. Accessibility and experience (with the browser checks)
 
-Part of every audit that measures in the browser, not only of a screen review. Checklists: `<kit>/skills/validate/references/a11y-web.md` (web, responsive) and `a11y-mobile.md` (phone platforms). Measure what a script can: the project's accessibility check in `review.extraChecks` when it has one (run it with its server up), else `validate` on the main screens (`python3 <kit>/skills/validate/scripts/validation.py run --app <id>`, axe and focus; dark mode too when the DS has it). Try the manual items (keyboard inside dialogs and focus back on the opener, form errors said in words, Back, on-screen keyboard) on the main flows by hand and name the flows tried.
+Part of every audit that measures in the browser, not only of a screen review. Checklists: `<kit>/skills/validate/references/a11y-web.md` (web, responsive) and `a11y-mobile.md` (phone platforms). Measure what a script can: the project's accessibility check in `review.extraChecks` when it has one (run it with its server up), else the `validate` report of step 3 (axe and focus, dark mode too when the DS has it). Try the manual items (keyboard inside dialogs and focus back on the opener, form errors said in words, Back, on-screen keyboard) on the main flows by hand and name the flows tried.
 - A finding repeated in every app (a counter colour on a bell, a tab) usually sits in a DS component: write it once, class "DS-side deviation", send it to `document`.
 - Where the DS deliberately differs from a platform standard (touch target by density, type size): write "platform deviation, needs design confirmation"; never propose a style change on your own.
 - Write the findings as "Writing findings" in `a11y-web.md` says (must fix / should fix / nice to have, four parts, rule code) and put them in report section 5b.
