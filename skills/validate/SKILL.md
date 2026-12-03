@@ -35,7 +35,7 @@ Reason: a screen that looks right in one screenshot can still break at another w
 
 ## Step 2. Run
 
-`python3 $V run --app <id>` (defaults: 390, 768 and 1280 px; light and dark when `ds.json > theming.mode` has both). It writes `<run>/report.md`, `report.json`, `shots/` and `diffs/` (with `--artifacts <folder>` or `kit.config.json > validate.artifactsDir`, the screenshots and diffs go to `<folder>/<app>/<run>/` outside the repository; the report names the folders), and exits 1 when anything fails. A served entry is checked before each screen and flow: when the server does not answer, the run stops with one `ERROR:` line; start the server and run again (never report those views as failures).
+`python3 $V run --app <id>` (defaults: 390, 768 and 1280 px; light and dark when `ds.json > theming.mode` has both). It prints at most three lines: what was checked, a count of notes when there are any, and `Report: <report.md> · N fail · N to review · N skipped`. Read those lines; open the report (and the screenshots) only when there is a Fail or a Needs a human item. Everything the run said, notes included, is in `<run>/run.log`; `--verbose` prints it all. It writes `<run>/report.md`, `report.json`, `shots/` and `diffs/` (with `--artifacts <folder>` or `kit.config.json > validate.artifactsDir`, the screenshots and diffs go to `<folder>/<app>/<run>/` outside the repository; the report names the folders), and exits 1 when anything fails. A served entry is checked before each screen and flow: when the server does not answer, the run stops with one `ERROR:` line; start the server and run again (never report those views as failures).
 
 | Result | Meaning | Examples |
 |---|---|---|

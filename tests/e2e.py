@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """End-to-end fixture test of the kit: builds a throw-away project in a temp folder and runs the scripts on it.
 
-  python3 tests/e2e.py [--keep] [--no-browser]
+  python3 tests/e2e.py [--keep] [--no-browser] [--count-chromium]
 
 Flow: adopt (DS profile acme) -> kickoff (multi-page html app, plain vue app with a DS Vue layer) -> prototype checks
 (kitconf check, registry update/check, review audit with project checks) -> validate (plan built from the capture
@@ -11,9 +11,11 @@ review.extraChecks, handoff.pre/post, email.demoLinks, ds.json > components.vue,
 the rules registry (every rules.py command, rule checks in review and validate), apps[].ds (a second DS profile),
 apps[].type page + usedBy, handoff.specFields, email.template and the 0.8 handoff and validate fixes.
 Browser steps need Node with Playwright and Chromium already installed (never runs `playwright install`).
+Prints the time of every stage at the end; --count-chromium also counts the Chromium launches per script (tests/launch-count.js).
 Exit 1 on the first failed check. Runs every script's --selftest first. Never touches the network except localhost.
 """
 import functools
+import time
 import http.server
 import json
 import os
@@ -51,6 +53,17 @@ SELFTESTS = [
 OK = []
 
 
+STAGES, _STAGE = [], [None, 0.0]
+
+
+def stage(name=None):
+    """Close the running stage and open the next one (name=None: only close). The table is printed at the end."""
+    now = time.perf_counter()
+    if _STAGE[0]:
+        STAGES.append((_STAGE[0], now - _STAGE[1]))
+    _STAGE[0], _STAGE[1] = name, now
+
+
 def run(cmd, cwd, expect=0, env=None):
     cmd = [str(c) for c in cmd]
     r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, env=env)
@@ -86,6 +99,11 @@ def write(p, text):
 
 def main():
     keep, browser = "--keep" in sys.argv, "--no-browser" not in sys.argv
+    launches = None
+    if "--count-chromium" in sys.argv:   # every node child logs its chromium.launch() to this file
+        launches = Path(tempfile.mkdtemp(prefix="kit-launches-")) / "launches.log"
+        os.environ.update(LAUNCH_LOG=str(launches), NODE_OPTIONS=("--require %s " % (KIT / "tests/launch-count.js")) + os.environ.get("NODE_OPTIONS", ""))
+    stage("selftests and --help")
     for c in SELFTESTS:
         out = run(c, KIT)
         check("selftest OK" in out, "selftest " + Path(c[1]).name, out)
@@ -104,6 +122,7 @@ def main():
 
     d = Path(tempfile.mkdtemp(prefix="kit-e2e-"))
     print("project:", d)
+    stage('adopt + kickoff')
     # ---------- adopt + kickoff ----------
     write(d / "kit.config.json", json.dumps({"language": "en", "stack": "html", "ds": "ds/acme", "apps": [
         {"id": "acme-web", "name": "Acme Web", "path": "apps/acme-web", "type": "multi",
@@ -137,6 +156,7 @@ def main():
           "kickoff: components.vue -> plain Vue template, alias @ds-vue, no Tailwind, no shadcn", out)
     write(d / "apps/acme-vue/src/components/local/AcmeDialog.vue", "<!-- LOCAL: Dialog -->\n<template><div class=\"x-dialog\" /></template>\n")
 
+    stage('registry and review checks')
     # ---------- prototype checks: registry with field mapping, review with project checks ----------
     cfg = json.loads((d / "kit.config.json").read_text())
     cfg["local"] = {"fields": {"vs_ds": "compare"}}
@@ -155,11 +175,16 @@ def main():
     reg = json.loads((d / "docs/local-components.json").read_text())
     check(all("compare" in e and "vs_ds" not in e for e in reg["components"]) and reg["components"][0].get("demo"),
           "local.fields: project field names written, unknown fields kept")
-    out = run([PY, S / "review/scripts/audit_app.py", "--json", d / "audit.json"], d)
+    out = run([PY, S / "review/scripts/audit_app.py", "--verbose", "--json", d / "audit.json"], d)
     check("Flag ledger" in out and "flags: 2 off" in out and "a11y acme-web ok" in out and "DS Vue components" in out
           and "rebuilt locally" in out, "review.extraChecks rows + DS Vue layer row", out)
     check("Tailwind arbitrary values" not in out, "review: no Tailwind row when ds.json > tailwind is false", out)
+    out = run([PY, S / "review/scripts/audit_app.py", "--json", d / "audit-sum.json", "--out", d / "audit-full.md"], d)
+    check(len(out.strip().splitlines()) <= 3 and out.startswith("Audit of ") and "Full report: " in out and "Flag ledger" not in out
+          and "Flag ledger" in (d / "audit-full.md").read_text() and "# " in (d / "audit-full.md").read_text(),
+          "review: audit prints a summary of three lines and writes the full report to the file", out)
 
+    stage('second DS profile, page apps')
     # ---------- apps[].ds (second DS profile), apps[].type page + usedBy ----------
     mob = json.loads((d / "ds/acme/ds.json").read_text())
     shutil.copytree(d / "ds/acme", d / "ds/acme-mobile")
@@ -188,6 +213,7 @@ def main():
     check("apps[].ds" in out and "type page needs usedBy" in out, "kitconf check: bad apps[].ds and page without usedBy", out)
     write(d / "kit.config.json", json.dumps(cfg, indent=1))
 
+    stage('rules registry')
     # ---------- rules registry ----------
     R = [PY, KIT / "scripts/rules.py"]
     out = run(R + ["list", "--app", "acme-web", "--skill", "prototype"], d)
@@ -262,11 +288,12 @@ def main():
              "--skills", "review,validate", "--check", PY + " -c \"import sys; sys.exit(0 if sys.argv[1] != 'acme-web' else 1)\" {app}",
              "--body", "Only DS tokens in app CSS."], d)
 
+    stage('extension points')
     # ---------- extension points: sync.command, local.command ----------
     cfg["sync"] = {"command": PY + " -c \"open('synced.txt','w').write('{app}')\"", "check": PY + " -c \"print('all apps current')\""}
     cfg["local"]["command"] = {"check": PY + " -c \"print('project registry check OK')\""}
     write(d / "kit.config.json", json.dumps(cfg, indent=1))
-    out = run([PY, S / "review/scripts/audit_app.py", "--json", d / "audit.json"], d)
+    out = run([PY, S / "review/scripts/audit_app.py", "--verbose", "--json", d / "audit.json"], d)
     aud = {x["app"]: x for x in json.loads((d / "audit.json").read_text()) if "app" in x}
     check(aud["acme-mobile"]["ds"] == "Acme Mobile 3.1.0" and aud["acme-web"]["ds"].startswith("Acme DS"), "review: each app against its own DS profile", out)
     check(any(x.get("rule") == "STY-003" and x["level"] == "deviation" for x in aud["acme-web"]["extra"])
@@ -279,7 +306,7 @@ def main():
     write(d / "pages/tasks/src/App.vue", '<script setup>import AcmeButton from "@ds-vue/AcmeButton.vue"</script>\n'
                                          '<template><AcmeButton>Go</AcmeButton><Tasks /></template>\n')
     write(d / "packages/acme-vue/demo/App.vue", "<template><div /></template>\n")
-    out = run([PY, S / "review/scripts/audit_app.py", "acme-page", "--json", d / "audit-page.json", "--no-extra", "--no-rules"], d)
+    out = run([PY, S / "review/scripts/audit_app.py", "acme-page", "--verbose", "--json", d / "audit-page.json", "--no-extra", "--no-rules"], d)
     ap = json.loads((d / "audit-page.json").read_text())[0]
     check(ap["version"]["app"] and not ap["version"]["behind"] and (ap["tokens"]["embedded"] or ap["tokens"]["imported"])
           and ap["host"]["apps"] == ["acme-web"] and ap["host"]["pages"] == ["apps/acme-web/"] and "apps/acme-web/" in out,
@@ -295,6 +322,7 @@ def main():
     out = run([PY, S / "contribute/scripts/registry.py", "check", "--builtin"], d, expect=None)
     check("Registry" in out or "PENDING" in out, "--builtin keeps the kit's own check", out)
 
+    stage('handoff package (capture, layers, finalize, zip)')
     # ---------- handoff package (feature, lock) ----------
     item = d / "docs/handover/1234"
     cfg["handoff"] = {"itemLabel": "PBI ", "grepLabels": ["Waiting for Figma"], "specFields": {"ds": "acmeVersion"},
@@ -364,9 +392,11 @@ def main():
             scr = json.loads((shots / "screens.json").read_text())
             check(len(scr) == 3 and scr[1]["steps"][0] == {"click": "#inner", "in": "F"} and scr[0]["pins"][1]["found"],
                   "capture: legacy step alias fclick runs in frame F, F| pin found", out)
+            check(len(out.strip().splitlines()) <= 3 and "Wrote" not in out and "S01 ok" not in out and (shots / "capture.log").is_file()
+                  and "S01 ok" in (shots / "capture.log").read_text(), "capture: three lines by default, the output of capture.js in capture.log", out)
             before = {p.name: p.stat().st_mtime_ns for p in shots.glob("*.png")}
             out = run([PY, S / "handoff/scripts/pkg.py", "capture", "--manifest", manifest, "--shots", shots, "--base", base,
-                       "--only", "S02"], d)
+                       "--only", "S02", "--verbose"], d)
             after = {p.name: p.stat().st_mtime_ns for p in shots.glob("*.png")}
             check(after["S02.png"] != before["S02.png"] and after["S01.png"] == before["S01.png"]
                   and after["S03.png"] == before["S03.png"] and "Wrote 1 screen" in out, "capture --only: one image rewritten", out)
@@ -555,6 +585,7 @@ def main():
     out = run(fin, d, expect=1)
     check("handoff.dsLabelCheck = error" in out, "handoff.dsLabelCheck = error stops", out)
 
+    stage('share and wireflow demo links')
     # ---------- share: no demo links, maxItems ----------
     out = run([PY, "-I", S / "share/scripts/draft_email.py", zp, "--app", "acme-web", "--feature", "[1234] Tasks",
                "--figma", "https://www.figma.com/design/TESTKEY/acme-test", "--demo", "https://prototypes.example.com/x/",
@@ -631,6 +662,7 @@ def main():
                "--manifest", d / "manifest-links.json", "--no-md", "--dry-run"], d)
     check("needs 1 step(s)" in out, "demo_links fill --manifest still takes JSON (#32)", out)
 
+    stage('0.10 fixtures (validate, parity, review)')
     # ---------- 0.10 ----------
     # rules: skipped checks (server down, exit 77, SKIP line), activity groups, rules.from inheritance, import-md --layer ds
     cfg = json.loads((d / "kit.config.json").read_text())
@@ -646,6 +678,7 @@ def main():
           and "skipped" in out.splitlines()[-1], "rules check: skipped status with the reason (server down, SKIP line)", out)
     js = json.loads(run(R + ["check", "--app", "acme-web", "--id", "A11Y-001", "--json", "-"], d))
     check(js and js[0]["status"] == "skipped" and js[0]["ok"] is True, "rules check --json: status skipped, ok true", json.dumps(js))
+    stage('page apps: check URLs, css.load link, sync hooks, review')
     # 0.12.2 (K3-6, K1a-3): a page app's check URL that names the app opens its host page, or --url
     js = json.loads(run(R + ["check", "--app", "acme-page", "--id", "A11Y-001", "--json", "-"], d))
     js2 = json.loads(run(R + ["check", "--app", "acme-page", "--id", "A11Y-001", "--url", "http://127.0.0.1:9/x/p.html", "--json", "-"], d))
@@ -686,7 +719,7 @@ def main():
     write(d / "apps/acme-link/acme-ds.css", "/* stale */\n")
     out = run([PY, S / "sync/scripts/sync_ds.py", "apply", "--app", "acme-link", "--builtin"], d)
     check("acme-ds.css" in out and len((d / "apps/acme-link/acme-ds.css").read_text()) > 1000, "css.load link: built-in sync rewrites the linked file", out)
-    out = run([PY, S / "review/scripts/audit_app.py", "acme-link", "--json", d / "audit-link.json", "--no-extra", "--no-rules"], d)
+    out = run([PY, S / "review/scripts/audit_app.py", "acme-link", "--verbose", "--json", d / "audit-link.json", "--no-extra", "--no-rules"], d)
     al = json.loads((d / "audit-link.json").read_text())[0]
     check(al["tokens"]["embedded"] > 0 and al["hard"]["hex"] == 0 and al["override"]["rules"] == 0, "css.load link: review treats the linked file as DS CSS", out)
 
@@ -703,17 +736,18 @@ def main():
     # review: apps[].generated skipped, identical rules in a source and its copy count once
     write(d / "apps/acme-web/_shell/extra.css", ".x-gen { color: #13579b; }\n")
     write(d / "apps/acme-web/shared/gen.css", "/* built */\n.x-gen{color:#13579b}\n.x-only-gen{color:#2468ac}\n")
-    out = run([PY, S / "review/scripts/audit_app.py", "acme-web", "--json", d / "a1.json", "--no-extra", "--no-rules"], d)
+    out = run([PY, S / "review/scripts/audit_app.py", "acme-web", "--verbose", "--json", d / "a1.json", "--no-extra", "--no-rules"], d)
     h1 = json.loads((d / "a1.json").read_text())[0]["hard"]
     cfg["apps"][0]["generated"] = ["apps/acme-web/shared/**"]
     write(d / "kit.config.json", json.dumps(cfg, indent=1))
     run([PY, KIT / "scripts/kitconf.py", "check"], d)
-    run([PY, S / "review/scripts/audit_app.py", "acme-web", "--json", d / "a2.json", "--no-extra", "--no-rules"], d)
+    run([PY, S / "review/scripts/audit_app.py", "acme-web", "--verbose", "--json", d / "a2.json", "--no-extra", "--no-rules"], d)
     h2 = json.loads((d / "a2.json").read_text())[0]["hard"]
     top1, top2 = dict(h1["top_hex"]), dict(h2["top_hex"])
     check(top1.get("#13579b") == 1 and top1.get("#2468ac") == 1 and top2.get("#13579b") == 1 and "#2468ac" not in top2,
           "review: identical rules count once; apps[].generated files are skipped", json.dumps([h1["top_hex"], h2["top_hex"]]))
 
+    stage('validate init')
     # validate init reads the app; --dir keeps the plan outside paths.validation
     out = run([PY, S / "validate/scripts/validation.py", "init", "--app", "acme-web", "--dir", d / "valdir"], d)
     vp = json.loads((d / "valdir/plan.json").read_text())
@@ -726,6 +760,7 @@ def main():
     check(vp["url"].endswith("settings/index.html") and all(not s["route"] or s["route"].startswith("#") for s in vp["screens"])
           and "text=200%" in vp["_stateHints"], "validate init --page --url: one page, hash-only routes, state hints", out)
     if browser:
+        stage('validate run: states, axe, waivers (browser)')
         # validate: named states (theme, text 200%), reload step, axe from a path, waivers, contrast detail, compare (K-F6..F10, F19, B7)
         vt = d / "vt"
         write(vt / "index.html", "<!doctype html><html lang=\"en\"><head><title>t</title></head><body>\n"
@@ -799,8 +834,11 @@ def main():
             out = run(ST[:-1] + [d / "valdir-none"], d, expect=1)
             check(out.startswith("none"), "validate status: no report yet is none", out)
             time.sleep(1.1)   # run folders are named by the second
-            run([PY, S / "validate/scripts/validation.py", "run", "--app", "acme-web", "--dir", vd, "--url", base2 + "index.html",
-                 "--axe", d / "axe-x"], d, expect=1)
+            out = run([PY, S / "validate/scripts/validation.py", "run", "--app", "acme-web", "--dir", vd, "--url", base2 + "index.html",
+                       "--axe", d / "axe-x"], d, expect=1)
+            rl = sorted(vd.glob("2*/"))[-1] / "run.log"
+            check(len(out.strip().splitlines()) <= 3 and out.strip().splitlines()[-1].startswith("Report:") and out.startswith("Checked ")
+                  and rl.is_file() and "Checked " in rl.read_text(), "validate run: three lines by default, everything in run.log", out)
             out = run(ST, d, expect=2)   # default viewports and modes, rules on: fresh; the stub axe finding is a Fail, so exit 2
             check(out.startswith("fresh") and "Fail 0" not in out,
                   "validate status: a default run is fresh; fresh with a Fail exits 2", out)
@@ -814,6 +852,7 @@ def main():
         finally:
             srv2.shutdown()
 
+        stage('validate init --url and parity (browser)')
         # validate init --url on a page whose routes and ids come from its script (K11-6); parity of two builds with a
         # global plan.prepare that dismisses an overlay (K11-8, K11-10); a server that stops answering (K11-9)
         page_js = ("<!doctype html><html lang=\"en\"><head><title>Library · Acme Web</title><style>#ovl{position:fixed;inset:0;"
@@ -855,6 +894,7 @@ def main():
         finally:
             srv3.shutdown()
         # 0.12.1: parity URLs relative to each side's entry (another port, another folder) when a flow leaves the page for
+        stage('parity: masks, flows, artifacts (browser)')
         # another page of the app; plan.mask hides a timestamp; init --url on a Vue page folder without src/ and without
         # hash links: the URL as given and the hashes its buttons set become screens, a "Delete" button is not clicked
         card = ("<!doctype html><html lang=\"en\"><head><title>Cards</title></head><body><main id=\"main\"><h1>Cards</h1>"
@@ -947,7 +987,7 @@ def main():
                   " help: JSON.stringify(ctx && ctx.include ? ctx.include : 'document'), nodes: [{ target: ['main'] }] }] }) };\n")
             write(d / "valdir-axe/plan.json", json.dumps({"contentRoot": "#nope, main", "screens": [{"id": "S01", "route": ""}]}))
             out = run([PY, S / "validate/scripts/validation.py", "run", "--app", "acme-web", "--dir", d / "valdir-axe", "--url", base6 + "a/index.html",
-                       "--viewports", "1280", "--modes", "light", "--no-rules", "--axe", d / "axe-ctx"], d, expect=None)
+                       "--viewports", "1280", "--modes", "light", "--no-rules", "--verbose", "--axe", d / "axe-ctx"], d, expect=None)
             rr = json.loads((sorted((d / "valdir-axe").glob("2*/"))[-1] / "results.json").read_text())
             check(rr["items"][0]["axe"][0]["help"] == '[["main"]]' and "NOTE: --no-rules" in out,
                   "validate: without plan.axe.include, axe is limited to the first plan.contentRoot selector that matches (K3-5)",
@@ -1070,6 +1110,7 @@ def main():
               "validate: a server that does not answer stops the run with one ERROR line (K11-9)", out)
 
 
+    stage('hooks, contract, extract_rules, kitconf add-page, catalog')
     # prototype.post through the generic hook runner; nothing set = nothing run
     out = run([PY, KIT / "scripts/kitconf.py", "hook", "prototype.post", "--app", "acme-web"], d)
     check("not set" in out, "kitconf hook: an unset project command runs nothing", out)
@@ -1225,6 +1266,14 @@ def main():
           and not (d / "proto-copy/settings/index.html").exists() and "settings/index.html" in out,
           "pkg.py proto: pages plus the files they load, other pages left out", out)
 
+    stage()
+    print("\nStages:")
+    for name, sec in STAGES:
+        print("  %6.1f s  %s" % (sec, name))
+    print("  %6.1f s  total" % sum(sec for _, sec in STAGES))
+    if launches is not None:
+        names = launches.read_text().split() if launches.is_file() else []
+        print("Chromium launches: %d (%s)" % (len(names), ", ".join("%s %d" % (n, names.count(n)) for n in sorted(set(names))) or "none"))
     print("\n%d checks passed." % len(OK))
     if keep:
         print("kept:", d)

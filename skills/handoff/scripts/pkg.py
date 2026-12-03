@@ -17,14 +17,15 @@ Commands:
       (shortcuts, hashes of dropped pages, defaults). lock.seed / hide.seed: a separate script at the top of <head>,
       before app code. The app's own DS profile (apps[].ds of pkg.json > app) gives the toast pattern.
 
-  pkg.py capture  --manifest manifest.js --shots shots --base http://localhost:8791/ [--only S01,S02] [--app <id>] [--force]
+  pkg.py capture  --manifest manifest.js --shots shots --base http://localhost:8791/ [--only S01,S02] [--app <id>] [--force] [--verbose]
       Run capture.js of the annotate skill (2x screenshots), keep the previous run in <shots>.prev, compare pixels
       and write <shots>/changed.json (new screens, changed screens). Only these need a visual check and a Figma update.
       Screens that did not change are not captured again: <shots>/capture-state.json keeps, per screen, a fingerprint (its
       manifest entry and the screens it continues from, the page it opens and every file that page loads, read from the
       server at --base, the DS tokens, capture.js) and the hash of its image. Same fingerprint and an untouched image =
       reused ("0 captured, N reused" when nothing is left to do; changed.json is then left as it is). --force captures
-      every screen, as before. A capture.js run outside this command changes the image, so that screen is captured again.
+      every screen, as before. Output: three lines ("N captured, M reused", the counts of changed.json, the screens to look
+      at); the output of capture.js is kept in <shots>/capture.log, --verbose prints it. A capture.js run outside this command changes the image, so that screen is captured again.
       --only captures just those screens (and runs the earlier screens of their flow that set up the state).
 
       --baseline <screens.json | image folder of the previous package> compares with that package instead of the last run
@@ -558,8 +559,11 @@ def cmd_capture(a):
         cmd = ["node", str(CAPTURE), a.manifest, str(shots), a.base] + (["--only", ",".join(only)] if only else []) \
             + (["--app", a.app] if a.app else [])
         r = subprocess.run(cmd, capture_output=True, text=True)
-        sys.stdout.write(r.stdout[-3000:])
-        sys.stderr.write(r.stderr[-3000:])
+        shots.mkdir(parents=True, exist_ok=True)
+        (shots / "capture.log").write_text(r.stdout + r.stderr, encoding="utf-8")   # one line per screen: pins not found, console errors
+        if a.verbose or r.returncode:
+            sys.stdout.write(r.stdout[-3000:])
+            sys.stderr.write(r.stderr[-3000:])
         if r.returncode:
             die("capture.js failed")
     captured = [] if skip else (only or ids or [x["id"] for x in read_json(shots / "screens.json")])
@@ -610,15 +614,15 @@ def cmd_capture(a):
     out = {"new": new, "changed": changed, "missing": missing, "pins_not_found": lost, "errors": errs}
     if a.baseline:
         out.update(baseline=str(a.baseline), why=why)
-    print(f"{len(captured)} captured, {len(reused)} reused" + (f" ({', '.join(reused)})" if reused and len(reused) <= 12 else ""))
+    print(f"{len(captured)} captured, {len(reused)} reused" + (f" ({', '.join(reused)})" if a.verbose and reused and len(reused) <= 12 else ""))
     if skip and not a.baseline and (shots / "changed.json").is_file():
         # a second call for the same code: the list of the first call still says what is new or changed
         print("changed.json kept as it is (nothing was captured)")
         return
     (shots / "changed.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"New: {len(new)} · changed: {len(changed)} · no image: {len(missing)} · pins not found: {len(lost)} · console errors: {len(errs)}")
-    print("Check by eye and update on Figma:", ", ".join(new + changed) or "(none)")
-    if a.baseline:
+    print("Check by eye and update on Figma:", ", ".join(new + changed) or "(none)", f"· details: {shots / 'changed.json'}, {shots / 'capture.log'}")
+    if a.baseline and a.verbose:
         print("Compared with the baseline %s: %s" % (a.baseline, ", ".join("%s (%s)" % (k, v) for k, v in why.items()) or "no changed screen"))
 
 
@@ -1559,6 +1563,7 @@ def main():
     c.add_argument("--shots", required=True)
     c.add_argument("--base", default="http://localhost:8791/")
     c.add_argument("--only", default="")
+    c.add_argument("--verbose", action="store_true", help="print the output of capture.js and the reused screens (default: three lines; the rest is in <shots>/capture.log and changed.json)")
     c.add_argument("--force", action="store_true", help="capture every screen, even those whose fingerprint and image did not change")
     c.add_argument("--app", default="", help="app id: token names from its DS profile (apps[].ds); default manifest.app")
     c.add_argument("--threshold", type=float, default=0.001,

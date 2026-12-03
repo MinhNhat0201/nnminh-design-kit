@@ -35,6 +35,9 @@ Commands:
       <run>/shots and <run>/diffs, or with --artifacts (default kit.config.json > validate.artifactsDir) to
       <artifacts>/<app>/<run>/shots and diffs, outside the repository; the report names the folders.
       A page app (apps[].type page) without --url opens an .html of apps[].output, else its first host page (usedBy).
+      Output: the "Checked N screen views…" line, a count of notes when there are any, and the last line
+      "Report: <report.md> · N fail · N to review · N skipped" (open the report only for fail or to review). The full output
+      and every NOTE are kept in <run>/run.log; --verbose prints them as before.
       Also runs the check commands of the active rules for the validate skill (scripts/rules.py check --app): a failing
       must rule is a Fail, a failing should or note rule needs a human, a skipped check (server down, not applicable) is
       Skipped. --rules-scope app (default): only checks of this app ({app}/{path}) can fail the run; failing project-wide
@@ -1065,7 +1068,9 @@ def cmd_run(cfg, a):
     if st:
         cmd += ["--set-theme", st]
     p = subprocess.run(cmd, capture_output=True, text=True)
-    sys.stdout.write(p.stdout)
+    notes = []   # NOTE lines: in <run>/run.log; printed in full with --verbose
+    if a.verbose or p.returncode != 0:
+        sys.stdout.write(p.stdout)
     if p.returncode == 2:   # the server stopped answering: validate.js printed the one ERROR line
         sys.exit(1)
     if p.returncode != 0 or not (run / "results.json").is_file():
@@ -1083,13 +1088,21 @@ def cmd_run(cfg, a):
         (run / "results.json").write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
         for x in res["rules"]:
             if x.get("note"):
-                print("NOTE: rule %s · %s: %s" % (x["id"], x.get("app") or "", x["note"]))
+                notes.append("NOTE: rule %s · %s: %s" % (x["id"], x.get("app") or "", x["note"]))
             if x["status"] == "skipped":
-                print("NOTE: rule %s%s skipped: %s" % (x["id"], (" · " + x["app"]) if x.get("app") else "", x.get("reason") or "?"))
+                notes.append("NOTE: rule %s%s skipped: %s" % (x["id"], (" · " + x["app"]) if x.get("app") else "", x.get("reason") or "?"))
     else:
-        print("NOTE: --no-rules: the rule checks of the rules registry were not run")
+        notes.append("NOTE: --no-rules: the rule checks of the rules registry were not run")
     diffs = compare_all(cfg, a.app, run, *pixel_limits(cfg, a, json.loads(plan.read_text(encoding="utf-8"))), res=res)
     fail, review, skipped = write_report(cfg, a.app, run, res, diffs, waivers, previous_report(cfg, a.app, run, a.compare))
+    (run / "run.log").write_text("\n".join([p.stdout.rstrip()] + notes) + "\n", encoding="utf-8")
+    if a.verbose:
+        print("\n".join(notes))
+    else:   # three lines at most: what was checked, the notes, the report
+        checked = [x for x in p.stdout.splitlines() if x.startswith("Checked ")]
+        print("\n".join(checked[-1:]))
+        if notes:
+            print("%d note(s) (rule checks skipped or not run): %s" % (len(notes), shown(cfg, run / "run.log")))
     print("Report: %s · %d fail · %d to review · %d skipped" % (
         shown(cfg, run / "report.md"), len(fail), len(review), len(skipped)))
     sys.exit(1 if fail else 0)
@@ -1738,6 +1751,8 @@ def main():
     p.add_argument("--min-pixels", type=int, help="changed pixels that count as a visual change (default plan.minPixels, validate.minPixels, 100)")
     p.add_argument("--touch-min", type=int, help="smallest touch target in px on phone widths (default: by app platform)")
     p.add_argument("--no-rules", action="store_true", help="do not run the check commands of the rules registry")
+    p.add_argument("--verbose", action="store_true", help="print everything the run says (the output of validate.js and every NOTE); "
+                                                          "default: the Checked line, a note count and the Report line; all of it is kept in <run>/run.log")
     p.add_argument("--axe", help="axe.min.js (or a folder with axe-core) outside the project; else KIT_AXE_PATH, validate.axePath")
     p = sub.add_parser("parity", help="run one plan on two builds and compare them")
     p.add_argument("--a", required=True, help="URL of the first build (e.g. the HTML page)")
