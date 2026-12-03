@@ -94,20 +94,9 @@ Table: `element needed | expected DS component (from catalog.md) | match level`.
 
 Check page patterns too, not only components: `python3 <kit>/skills/document/scripts/catalog.py patterns` (master-detail, split panes, list pages, settings pages; `catalog.py find <words>` searches both). A layout the DS lists as a pattern is **Available**. No pattern listed → search the DS CSS bundle and the DS library page for the layout (class names like `split`, `side`, `detail`) before you write **Missing**, and say in the plan that the profile lists no patterns.
 
-| Match level | Meaning |
-|---|---|
-| Available | The DS has it; use it as is |
-| Close | Compose it from existing components and variants |
-| Tokens only | The DS has tokens for it but no component or CSS |
-| Missing | Nothing in the DS |
+Match levels (Available / Close / Tokens only / Missing) and the options A (compose existing), B (local block), C (local block plus a proposal to the DS): `<kit>/skills/prototype/references/ds-fit.md`.
 
-- **Tokens only** and **Missing:** add them to "Decide before building" with the options below and a recommendation. Do not decide and do not build. The formal gate is in `prototype`; this step only warns early so the user knows the workload.
-
-| Option | Meaning |
-|---|---|
-| A | Compose from existing DS components (no new component) |
-| B | Local component for this app only: class prefix `local.prefix`, tokens only, in a `/* <local.marker>: <name> */` block, registered with `contribute` |
-| C | B, plus a proposal to add it to the DS |
+- **Tokens only** and **Missing:** add them to "Decide before building" with options A/B/C and a recommendation. Do not decide and do not build. The formal gate is in `prototype`; this step only warns early so the user knows the workload.
 
 - App on an older DS version than the profile → first task of wave 0 is `sync`.
 - Component the user chose to add to the DS (option C accepted into the DS) → `document` is a prerequisite of the wave that needs it.

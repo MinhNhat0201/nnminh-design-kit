@@ -1,5 +1,46 @@
 # Changelog
 
+## 0.13.0 · 2026-12-03
+A handoff cycle ran the same checks and took the same screenshots several times: `review` re-ran the browser checks of `validate`, `handoff` re-ran both, `annotate` and `handoff` each captured every screen, and every script printed its whole result into the conversation. Each kind of check now has one owner, other skills read its result, and detail goes to a file. Behaviour change: the default output of three scripts is at most three lines (`--verbose` restores the old text), `pkg.py capture` captures only the screens that changed, and `handoff` captures through `pkg.py capture`.
+
+Owners
+- Browser checks (page and console errors, overflow, theme and brand, 200 % text, axe, focus, touch targets, flows): `validate`. Hard-coded values and the DS version row: `review/scripts/audit_app.py`. Computed styles of DS components: `review/scripts/audit_components_browser.js`. The docs of `review`, `handoff`, `prototype` and `define` point to the owner instead of repeating its steps.
+
+Validate
+- `validation.py run` writes a fingerprint into `results.json` and `report.json`: a hash of the app files (build output, page-app files, host pages), `plan.json`, `waivers.json`, the DS version and CSS bundle, the kit version and the run parameters. It is computed before the run. Folders the kit writes (results, handoff, artifacts) are not hashed.
+- New `validation.py status --app <id>`: fresh (nothing changed since the last full run), stale (with the reasons), or none. Exit 0 fresh with no fail, 1 stale or none, 2 fresh with fails. A partial run (other widths or modes, `--no-rules`) is never fresh.
+- `validation.py run` prints the "Checked" line and a one-line result; notes go to `<run>/run.log`. `--verbose` prints them as before. A non-zero browser run still prints everything.
+
+Review
+- `review` step 3 and `handoff` step 2 run `validation.py status`: fresh gives the latest report, otherwise one `validation.py run`. They no longer list or repeat the browser checks.
+- `audit_app.py` prints three lines (counts per level, the apps with deviations, the path of the full report). The full Markdown goes to `--out <file>`, default `<tmp>/kit-audit/<project>-<apps>.md`. `--verbose` prints the report as before; `--json` and `--roots` are unchanged.
+
+Handoff
+- Step 6 runs `annotate`, whose capture is `pkg.py capture --manifest manifest.js --shots shots --base <served package prototype>`; the second capture of `handoff` is gone.
+- `pkg.py capture` keeps `<shots>/capture-state.json`: per screen, a fingerprint (manifest head, the screen entry and its `cont` chain, the opened pages and every file they load at `--base`, `capture.js`, DS tokens) and the image hash. A screen is reused when both match and `screens.json` has it. Default: only changed or new screens are captured (`capture.js --only`). `--force` captures all. A call that captures nothing prints "0 captured, N reused" and leaves `changed.json` as it is, unless `--baseline` is given.
+- A second `pkg.py capture` over an `annotate` capture compared the new images with themselves and could empty `changed.json`; it now keeps the list.
+- Output: three lines (captured and reused, new and changed counts, the files with detail). The `capture.js` text goes to `<shots>/capture.log`. `--verbose` echoes it and prints the baseline and the reused ids.
+- Step 8 is three items: use `shots/` and `changed.json` as they are (capture again only if the prototype changed) then `wireflow`; the `figmaRequired` / `--allow-missing-figma` gate; the awaiting-Figma order with `relink`.
+
+Annotate
+- Step 3 captures a package through `pkg.py capture` and never runs `capture.js` by hand for it. Step 6 no longer mentions a ring.
+
+Prototype / Define / Templates
+- New `skills/prototype/references/ds-fit.md`: match levels (Available, Close, Tokens only, Missing), the (a)/(b)/(c) classification and options A/B/C, once. `prototype` steps 3 and 4, `define` step 5 and `templates/CLAUDE.md` section 4 point to it. `prototype` step 6 calls `validation.py status` first.
+
+Wireflow
+- `figma_wireflow.py` `--accent` help no longer mentions pins and rings.
+
+Limits
+- Reuse by fingerprint helps multi-page apps; a single-file app is one screen set in one file. Files the page builds at run time (a `fetch` of a computed name) are not in the fingerprint: use `--force`. Plain links to other pages are not followed. A second call within one version lists only the newest changes in `changed.json`.
+- Project `extraChecks` or rules that parse the stdout of `audit_app.py`, `pkg.py capture` or `validation.py run` need `--verbose`.
+
+Docs: `skills/validate/SKILL.md` ("Is the report still current?"), `review`, `handoff`, `annotate`, `prototype`, `define`, `templates/CLAUDE.md`, site version.
+
+Tests
+- `tests/e2e.py`: 201 checks (was 189): `status` partial, none, fresh with fails, stale after an edit, fingerprint in `report.json`; a repeated capture reuses everything and keeps `changed.json`; one edited page captures one screen; `--force`; a modified image is recaptured; the three default outputs are at most three lines with the detail in a file. Selftests of `validation.py`, `pkg.py` and `audit_app.py` cover the new logic. Calls that parse output use `--verbose`.
+- e2e prints a stage table, and `--count-chromium` counts browser launches per script (`tests/launch-count.js`).
+
 ## 0.12.10 · 2026-12-02
 From QC feedback on a Wireflow board: pin numbers, connectors and click rings covered the content QC had to check, and the readers (BA, QC, developers) only need the screens. Behaviour change: the board shows the screenshots only.
 

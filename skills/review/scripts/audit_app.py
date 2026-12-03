@@ -12,8 +12,11 @@ App region = every other CSS (other <style> blocks, .css files outside the regio
              style={{...}} objects, :style bindings, Tailwind arbitrary values).
 
 Usage:
-  python3 audit_app.py                      markdown report for every app
+  python3 audit_app.py                      every app: a summary of three lines (counts, the apps with deviations, the path
+                                            of the full Markdown report, written to the system temp folder)
   python3 audit_app.py acme-web             one app
+  python3 audit_app.py --out report.md      write the full report there instead
+  python3 audit_app.py --verbose            print the full Markdown report, as before 0.13
   python3 audit_app.py --json out.json      also write raw numbers
   python3 audit_app.py --roots roots.json   write the DS root classes for audit_components_browser.js
   python3 audit_app.py --no-extra           skip kit.config.json > review.extraChecks
@@ -53,6 +56,7 @@ import re
 import shlex
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 KIT = Path(__file__).resolve().parents[3]
@@ -1010,6 +1014,28 @@ def codes(xs, fmt="`%s`", n=6):
     return ", ".join(fmt % (x if isinstance(x, tuple) else (x,)) for x in xs[:n])
 
 
+LEVELS = ("pass", "note", "deviation", "skipped")
+
+
+def level_counts(ctx, rs):
+    """{pass, note, deviation, skipped: rows} of a result table (rows as rows() makes them: level is the translated word)."""
+    inv = {ctx.tr("level." + k): k for k in LEVELS}
+    c = collections.Counter(inv.get(r[2], "note") for r in rs)
+    return {k: c.get(k, 0) for k in LEVELS}
+
+
+def summary(counts, dest):
+    """Three lines at most: the totals, where the deviations are, the path of the full report."""
+    tot = {k: sum(c[k] for c in counts.values()) for k in LEVELS}
+    apps = [k for k in counts if k is not None]
+    lines = ["Audit of %d app(s): %d deviation · %d note · %d skipped · %d pass" % (len(apps), tot["deviation"], tot["note"], tot["skipped"], tot["pass"])]
+    bad = ["%s %d" % (k or "project checks", c["deviation"]) for k, c in counts.items() if c["deviation"]]
+    if bad:
+        lines.append("Deviations: " + ", ".join(bad))
+    lines.append("Full report: %s" % dest)
+    return "\n".join(lines)
+
+
 def report(ctx, r):
     tr, L = ctx.tr, []
     h, tk, c, lo, o = r["hard"], r["tokens"], r["components"], r["local"], r["override"]
@@ -1201,6 +1227,15 @@ def selftest():
     r = audit_app(ctx, ctx.apps()["ws1"], ds_facts(ctx))
     assert r["dsvue"]["used"] == [("AcmeButton", 2)], r["dsvue"]
     shutil.rmtree(d, ignore_errors=True)
+    # summary: counts per level and the apps with deviations
+    class T:
+        tr = staticmethod(lambda k: {"level.pass": "Pass", "level.note": "Note", "level.deviation": "Deviation", "level.skipped": "Skipped"}[k])
+    c1 = level_counts(T, [("a", "b", "Pass"), ("a", "b", "Deviation"), ("a", "b", "Deviation"), ("a", "b", "Skipped"), ("a", "b", "odd")])
+    assert c1 == {"pass": 1, "note": 1, "deviation": 2, "skipped": 1}, c1
+    sm = summary({"web": c1, "vue": level_counts(T, [("a", "b", "Pass")]), None: level_counts(T, [("a", "b", "Deviation")])}, "/tmp/x.md")
+    assert sm.splitlines() == ["Audit of 2 app(s): 3 deviation · 1 note · 1 skipped · 2 pass", "Deviations: web 2, project checks 1",
+                               "Full report: /tmp/x.md"], sm
+    assert len(summary({"vue": level_counts(T, [("a", "b", "Pass")])}, "/tmp/x.md").splitlines()) == 2
     print("audit_app.py selftest OK")
 
 
@@ -1214,6 +1249,8 @@ def main():
     ap.add_argument("--project", help="project folder (default: the current folder)")
     ap.add_argument("--no-extra", action="store_true", help="do not run kit.config.json > review.extraChecks")
     ap.add_argument("--no-rules", action="store_true", help="do not run the check commands of the rules registry")
+    ap.add_argument("--verbose", action="store_true", help="print the full Markdown report (default: a summary and the path of the report)")
+    ap.add_argument("--out", help="write the full Markdown report to this file (default: the system temp folder, kit-audit/)")
     if "--selftest" in sys.argv:
         selftest()
         return
@@ -1233,6 +1270,7 @@ def main():
     ds_text = ctx.label() if len(labels) <= 1 else "; ".join("%s (%s)" % (lb, ", ".join(ids)) for lb, ids in labels.items())
     out, js = ["# " + ctx.tr("title"), "", ctx.tr("intro", ds=ds_text, bundle=Path(ctx.bundle_path).relative_to(ctx.root) if ctx.root in Path(ctx.bundle_path).parents else ctx.bundle_path, stack=ctx.stack + ("".join(sorted({", %s: %s" % (k, apps[k]["stack"]) for k in keys if apps[k].get("stack") and apps[k]["stack"] != ctx.stack})))), ""], []
     project_stack = ctx.stack
+    counts = {}
     extra = {} if a.no_extra else run_extra(ctx, keys)
     for x in ([] if a.no_rules else rule_rows(ctx, keys)):
         extra.setdefault(x.pop("_app"), []).append(x)
@@ -1249,13 +1287,24 @@ def main():
         r["extra"] = extra.get(k, [])
         js.append(r)
         out.append(report(actx, r))
+        counts[k] = level_counts(actx, rows(actx, r))
     if extra.get(None):
         out += ["## " + ctx.tr("extra.title"), "", "| %s | %s | %s |" % (ctx.tr("col.item"), ctx.tr("col.result"), ctx.tr("col.level")),
                 "|---|---|---|"]
         out += ["| %s | %s | %s |" % (x["name"], extra_result(ctx, x), ctx.tr("level." + x["level"])) for x in extra[None]]
         out.append("")
         js.append({"project_checks": extra[None]})
-    print("\n".join(out))
+        counts[None] = level_counts(ctx, [("", "", ctx.tr("level." + x["level"])) for x in extra[None]])
+    text = "\n".join(out)
+    if a.verbose:
+        print(text)
+    if a.out or not a.verbose:
+        dest = Path(a.out) if a.out else Path(tempfile.gettempdir()) / "kit-audit" / ("%s-%s.md" % (
+            re.sub(r"[^\w.-]+", "-", ctx.root.name), "-".join(keys) if len(keys) <= 3 else "all"))
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(text, encoding="utf-8")
+        if not a.verbose:
+            print(summary(counts, dest))
     if a.roots:
         Path(a.roots).write_text(json.dumps(sorted(lib["roots"])), encoding="utf-8")
     if a.json:
