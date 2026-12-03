@@ -57,11 +57,11 @@ Call a skill as `/kit:<skill>`. Claude also picks the right skill from a plain r
 | `define` | Splits requirements into units, questions for PM or BA, waves and a traceability matrix. To port an existing page, `extract_rules.py` drafts a parity checklist. |
 | `explore` | Builds two to four design directions with the DS and records the chosen one. |
 | `prototype` | Builds screens and flows with the DS. Asks before any new component or page. A ported page ends with a parity check. |
-| `validate` | Checks a prototype in the browser: errors, overflow, accessibility, focus, touch targets, states, flows, visual changes. Named states cover brand themes and 200% text. Known findings can be waived with a reason, and each finding is marked new or carried over. |
+| `validate` | Checks a prototype in the browser: errors, overflow, accessibility, focus, touch targets, states, flows, visual changes. Named states cover brand themes and 200% text. Known findings can be waived with a reason, and each finding is marked new or carried over. `validation.py status` says whether the last report is still current, so other skills do not run the checks again. |
 | `annotate` | Writes a Markdown spec per unit, with captures, pins, token-level style notes and flows. |
 | `wireflow` | Puts a flow board on Figma and updates an existing board in place, so shared links keep working. |
 | `mockup` | Rebuilds screens on Figma with auto layout, DS components and variables, then audits them. |
-| `handoff` | Builds one zip for BA, QC and developers. `pkg.py relink` adds Figma links to a draft package; `pkg.py smoke` opens the unpacked package in Chromium. |
+| `handoff` | Builds one zip for BA, QC and developers. `pkg.py relink` adds Figma links to a draft package; `pkg.py smoke` opens the unpacked package in Chromium. `pkg.py capture` takes screenshots only of the screens that changed. |
 | `share` | Drafts the handoff email. It never sends. |
 | `verify` | Compares the developers' build with the approved prototype. Each difference is a defect or an approved deviation. |
 | `review` | Two read-only modes: audits an app against the DS and proposes fixes, or critiques one screen or flow with a screen-type checklist. |

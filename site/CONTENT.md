@@ -318,7 +318,7 @@ Notes in *[brackets and italics]* describe layout, not page text.
 - **Tabs**
   - EN: 1. Adopt · 2. Kickoff · 3. Build and audit
   - VI: 1. Adopt · 2. Kickoff · 3. Build và audit
-- **Output (unchanged, trimmed):** `adopt.py` → "Contrast: 148 pairs · 137 pass · 11 pass after tone adjustment · 0 fail", "Profile OK"; `scaffold.py` → "Created apps/nnminh-web (react, spa) from templates/react: 23 file(s)."; `npm run build` → "dist/index.html 423.97 kB │ gzip: 123.30 kB"; `audit_app.py` → hard-coded colours, Tailwind arbitrary values and DS component use all Pass.
+- **Output (unchanged, trimmed):** `adopt.py` → "Contrast: 148 pairs · 137 pass · 11 pass after tone adjustment · 0 fail", "Profile OK"; `scaffold.py` → "Created apps/nnminh-web (react, spa) from templates/react: 23 file(s)."; `npm run build` → "dist/index.html 423.97 kB │ gzip: 123.30 kB"; `audit_app.py --verbose` (since 0.13.0 the default prints three lines and writes the table to a file) → hard-coded colours, Tailwind arbitrary values and DS component use all Pass.
 
 ## 6. The 18 skills
 
