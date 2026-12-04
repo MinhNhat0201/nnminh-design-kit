@@ -1,6 +1,6 @@
-# Prototype Kit
+# Design Kit
 
-Prototype Kit is a Claude Code plugin with 18 skills for design work, from requirement to developer handoff. It plans the work, builds HTML, React or Vue prototypes with your design system (DS), checks them in the browser, writes the spec, puts the flows on Figma and packages everything for BA, QC and developers. After development, it compares the developers' build with the approved prototype.
+Design Kit is a Claude Code plugin with 18 skills for design work, from requirement to developer handoff. It plans the work, builds HTML, React or Vue prototypes with your design system (DS), checks them in the browser, writes the spec, puts the flows on Figma and packages everything for BA, QC and developers. After development, it compares the developers' build with the approved prototype.
 
 The kit works with any DS. Each project points the kit at its DS through `kit.config.json` and a profile in `ds/<name>/`. No DS yet? `adopt` builds a base one from a preset.
 
