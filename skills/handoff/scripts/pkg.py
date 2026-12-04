@@ -1044,12 +1044,98 @@ def agents(cfg, pkg, pc, archived, label=None):
     if archived:
         L.append(t(cfg, "handoff.agents.archived", ids=", ".join(archived), file=arc))
     label = ds_label(cfg, pc, pkg)[0] if label is None else label
+    if has("spec/index.md"):   # building from the package: sources in order, the rules against inventing (only sources that exist)
+        n = 1
+        L += ["", t(cfg, "handoff.agents.buildTitle"), t(cfg, "handoff.agents.buildIntro"), t(cfg, "handoff.agents.srcSpec")]
+        if list((pkg / "anatomy").glob("*.md")):
+            n += 1
+            L.append(t(cfg, "handoff.agents.srcAnatomy", n=n))
+        if has("tokens.json"):
+            n += 1
+            L.append(t(cfg, "handoff.agents.srcTokens", n=n, ds=label or "—"))
+        L += [t(cfg, "handoff.agents.srcProto", n=n + 1), "", t(cfg, "handoff.agents.buildRules")]
+        if has("gaps.md"):
+            L.append(t(cfg, "handoff.agents.gaps"))
     L += ["", t(cfg, "handoff.agents.tokens", ds=label or "—", prefix=prefix, local=cfg["local"]["prefix"]),
           "", (t(cfg, "handoff.agents.note") + " " + pc.get("agents_note", "")).strip(), ""]
     (pkg / "AGENTS.md").write_text(re.sub(r"\n{3,}", "\n\n", "\n".join(L)), encoding="utf-8")
 
 
-REF_RX = re.compile(r"(?<![\w/.-])((?:spec|screens|requirements|attachments|assets|prototype)/[^\s`)\]\"'<>|*#?]+"
+def write_tokens(cfg, pkg, label=""):
+    """handoff.tokens: tokens.json in the package, from the DS bundle (ds.json > css.bundle): the semantic tokens of the DS
+    (ds.json > tokens.roles and tokens.scale prefixes, plus handoff.tokensInclude), resolved to their value, light mode
+    (the :root blocks). A developer or agent reads the value by token name instead of guessing."""
+    ds = cfg.get("_ds") or {}
+    b = (ds.get("css") or {}).get("bundle")
+    if not b or "://" in b:
+        print("WARN:  handoff.tokens is on but ds.json > css.bundle is not a local file: tokens.json not written")
+        return
+    css = Path(kitconf.ds_path(cfg, b)).read_text(encoding="utf-8")
+    defs = {}
+    for blk in re.findall(r":root\s*\{(.*?)\}", css, re.S):
+        for name, v in re.findall(r"(--[A-Za-z0-9_-]+)\s*:\s*([^;]+);", blk):
+            defs.setdefault(name, v.strip())
+
+    def resolve(v, depth=0):
+        if depth > 12 or "var(" not in v:
+            return v
+        return re.sub(r"var\((--[A-Za-z0-9_-]+)(?:\s*,\s*([^)]*))?\)",
+                      lambda m: resolve(defs[m.group(1)], depth + 1) if m.group(1) in defs else (m.group(2) or m.group(0)), v)
+
+    tk = ds.get("tokens") or {}
+    prefixes = list((tk.get("roles") or {}).values()) + list((tk.get("scale") or {}).values()) + list(cfg["handoff"].get("tokensInclude") or [])
+    out = {}
+    for name, v in sorted(defs.items()):
+        if any(name.startswith(x) for x in prefixes):
+            r = resolve(v)
+            if "var(" not in r:
+                out[name] = {"value": r, **({"ref": v} if v != r else {})}
+    doc = {"ds": label or ds.get("label", ""), "mode": "light (:root)", "count": len(out),
+           "note": "Resolved values; ref is the original definition. Use the token name, never the raw value.", "tokens": out}
+    (pkg / "tokens.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"tokens.json: {len(out)} tokens ({(pkg / 'tokens.json').stat().st_size / 1024:.0f} KB)")
+
+
+def write_gaps(cfg, pkg):
+    """handoff.gaps: gaps.md, the template where developers or their agents write what no source answers."""
+    f = pkg / "gaps.md"
+    if f.exists():
+        return
+    f.write_text("\n".join([t(cfg, "handoff.gaps.title"), "", t(cfg, "handoff.gaps.intro"), "", t(cfg, "handoff.gaps.cols"), ""]), encoding="utf-8")
+
+
+def copy_anatomy(pc, config, pkg):
+    """pkg.json > anatomy: folder (relative to pkg.json) with the unit files written by annotate's anatomy scripts
+    (<unit>.md and <unit>.json); copied into the package's anatomy/ folder."""
+    src = pc.get("anatomy")
+    if not src:
+        return
+    d = (Path(config).resolve().parent / src)
+    files = sorted(list(d.glob("*.md")) + list(d.glob("*.json"))) if d.is_dir() else []
+    if not files:
+        print(f"WARN:  pkg.json > anatomy points to {d} which holds no unit files: no anatomy in the package")
+        return
+    (pkg / "anatomy").mkdir(exist_ok=True)
+    for f in files:
+        shutil.copyfile(f, pkg / "anatomy" / f.name)
+    print(f"anatomy/: {len([f for f in files if f.suffix == '.md'])} unit(s) copied from {src}")
+
+
+def link_anatomy(cfg, pkg):
+    """A spec unit that has anatomy/<unit>.md gets one line that points to it, under its title (idempotent)."""
+    for a in sorted((pkg / "anatomy").glob("*.md")):
+        f = pkg / "spec" / a.name
+        if not f.is_file():
+            continue
+        s = f.read_text(encoding="utf-8")
+        line = t(cfg, "handoff.spec.anatomy", code=a.stem)
+        if line in s:
+            continue
+        s2, k = re.subn(r"^(#\s+.*\n)", lambda m: m.group(1) + "\n" + line + "\n", s, count=1, flags=re.M)
+        f.write_text(s2 if k else s.rstrip("\n") + "\n\n" + line + "\n", encoding="utf-8")
+
+
+REF_RX = re.compile(r"(?<![\w/.-])((?:spec|screens|requirements|attachments|assets|prototype|anatomy)/[^\s`)\]\"'<>|*#?]+"
                     r"\.(?:md|webp|png|jpe?g|json|csv|html|xlsx|docx|pptx|pdf))")
 
 
@@ -1122,6 +1208,12 @@ def cmd_finalize(a):
     trim_changelog(cfg, pkg, int(pc.get("changelog_keep", 2)))
     label, source = ds_label(cfg, pc, pkg)
     print(f"DS label: {label or '(none)'} (from {source or 'nothing'}; handoff.dsLabel = {cfg['handoff'].get('dsLabel')})")
+    if cfg["handoff"].get("tokens"):
+        write_tokens(cfg, pkg, label)
+    if cfg["handoff"].get("gaps", True) and (pkg / "spec" / "index.md").is_file():
+        write_gaps(cfg, pkg)
+    copy_anatomy(pc, a.config, pkg)
+    link_anatomy(cfg, pkg)
     agents(cfg, pkg, pc, archived, label)
     level = cfg["handoff"].get("dsLabelCheck", "warn")
     issues = ds_label_issues(cfg, pc, pkg, label) if level != "off" else []
@@ -1322,6 +1414,53 @@ def cmd_smoke(a):
           + (f"{problems} problem(s)" if problems else "OK") + (f"; unzipped at {tmp}" if tmp and a.keep else ""))
     if problems:
         sys.exit(1)
+
+
+def selftest_build():
+    """tokens.json, gaps.md, the anatomy link in a spec unit and the AGENTS.md building section (no browser)."""
+    d = Path(tempfile.mkdtemp(prefix="pkg-selftest-build-"))
+    (d / "ds" / "acme" / "dist").mkdir(parents=True)
+    (d / "ds" / "acme" / "ds.json").write_text(json.dumps({
+        "name": "acme", "label": "Acme DS", "version": "2.0.0", "css": {"bundle": "dist/acme.css"},
+        "tokens": {"prefix": "--a-", "roles": {"bg": "--a-bg-", "text": "--a-text-"}, "scale": {"spacing": "--a-num-sp-"}}}))
+    (d / "ds" / "acme" / "dist" / "acme.css").write_text(
+        ":root{--a-color-blue-500:#0066ff;--a-bg-primary:var(--a-color-blue-500);--a-text-main:#111;--a-num-sp-8:8px;"
+        "--a-other-x:1px;--a-bg-bad:var(--a-missing)}[data-mode=dark]{--a-bg-primary:#003}")
+    (d / "kit.config.json").write_text(json.dumps({"ds": "ds/acme", "handoff": {"tokens": True, "tokensInclude": ["--a-other-"]}}))
+    cfg = load(d)
+    pkg = d / "pkg"
+    (pkg / "spec").mkdir(parents=True)
+    (pkg / "spec" / "index.md").write_text("# x\n")
+    (pkg / "spec" / "FR-01.md").write_text("# FR-01 · A\n\nText\n")
+    (pkg / "spec" / "FR-02.md").write_text("# FR-02 · B\n")
+    (d / "src-anatomy").mkdir()
+    (d / "src-anatomy" / "FR-01.md").write_text("# a\n")
+    (d / "src-anatomy" / "FR-01.json").write_text("{}")
+    copy_anatomy({"anatomy": "src-anatomy"}, d / "pkg.json", pkg)
+    assert (pkg / "anatomy" / "FR-01.md").is_file() and (pkg / "anatomy" / "FR-01.json").is_file()
+    write_tokens(cfg, pkg, "Acme DS 2.0.0")
+    tk = json.loads((pkg / "tokens.json").read_text())
+    assert tk["ds"] == "Acme DS 2.0.0" and tk["tokens"]["--a-bg-primary"] == {"value": "#0066ff", "ref": "var(--a-color-blue-500)"}, tk
+    assert "--a-color-blue-500" not in tk["tokens"] and "--a-other-x" in tk["tokens"] and "--a-num-sp-8" in tk["tokens"], list(tk["tokens"])
+    assert "--a-bg-bad" not in tk["tokens"], "an unresolved var() is left out"
+    write_gaps(cfg, pkg)
+    assert (pkg / "gaps.md").read_text().startswith("# ") and "|---|" in (pkg / "gaps.md").read_text()
+    link_anatomy(cfg, pkg)
+    link_anatomy(cfg, pkg)   # idempotent
+    s1 = (pkg / "spec" / "FR-01.md").read_text()
+    assert s1.count("(../anatomy/FR-01.md)") == 1 and s1.startswith("# FR-01 · A\n\n"), s1
+    assert "anatomy/" not in (pkg / "spec" / "FR-02.md").read_text(), "a unit without anatomy is left alone"
+    agents(cfg, pkg, {"pbi": "1", "title": "T", "version": "1.0.0"}, [], "Acme DS 2.0.0")
+    ag = (pkg / "AGENTS.md").read_text()
+    assert t(cfg, "handoff.agents.buildTitle") in ag and "anatomy/<code>.md" in ag.replace("<mã>", "<code>") or "anatomy/<mã>.md" in ag, ag
+    assert "tokens.json" in ag and "gaps.md" in ag and ag.index("anatomy/") < ag.index("tokens.json"), ag
+    (pkg / "anatomy" / "FR-01.md").unlink()
+    (pkg / "tokens.json").unlink()
+    (pkg / "gaps.md").unlink()
+    agents(cfg, pkg, {"pbi": "1", "title": "T", "version": "1.0.0"}, [], "Acme DS 2.0.0")
+    ag = (pkg / "AGENTS.md").read_text()
+    assert t(cfg, "handoff.agents.buildTitle") in ag and "anatomy/<" not in ag and "tokens.json" not in ag and t(cfg, "handoff.agents.gaps") not in ag, ag
+    shutil.rmtree(d, ignore_errors=True)
 
 
 def selftest():
@@ -1531,6 +1670,7 @@ def selftest():
     assert reuse_plan(M, fps, {}, sh)[0] == [] and reuse_plan(M, {}, st, sh)[0] == [], "no state, no fingerprint"
     shutil.rmtree(e, ignore_errors=True)
     shutil.rmtree(d, ignore_errors=True)
+    selftest_build()
     print("pkg.py selftest OK")
 
 
