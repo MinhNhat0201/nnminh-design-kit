@@ -6,15 +6,15 @@ The kit works with any DS. Each project points the kit at its DS through `kit.co
 
 A person makes every design decision. The kit does the work, runs the checks and records who decided what, and why.
 
-Website: [design-kit.vercel.app](https://design-kit.vercel.app) · Repository: `MinhNhat0201/design-kit`
+Website: [nnminh-design-kit.vercel.app](https://nnminh-design-kit.vercel.app) · Repository: `MinhNhat0201/nnminh-design-kit`
 
 ## Install
 
 In Claude Code:
 
 ```
-/plugin marketplace add MinhNhat0201/design-kit
-/plugin install kit@design-kit
+/plugin marketplace add MinhNhat0201/nnminh-design-kit
+/plugin install kit@nnminh-design-kit
 ```
 
 Call a skill as `/kit:<skill>`. Claude also picks the right skill from a plain request, such as "build the settings screen" or "package feature 1234 for QC".

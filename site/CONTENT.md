@@ -374,8 +374,8 @@ Notes in *[brackets and italics]* describe layout, not page text.
 - **Commands (same in both languages):**
 
   ```
-  /plugin marketplace add MinhNhat0201/design-kit
-  /plugin install kit@design-kit
+  /plugin marketplace add MinhNhat0201/nnminh-design-kit
+  /plugin install kit@nnminh-design-kit
   ```
 
 - **Button (→ GitHub)**
