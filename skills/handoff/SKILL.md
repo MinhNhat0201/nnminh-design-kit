@@ -86,6 +86,8 @@ The package must have:
 - Sections "Prototype entry points" and "Out of scope" ((b): still visible, toast on click; (c): the hide list table).
 - **Multi-page:** `spec/cross-page.md` under the flows: pages and routes, data hand-over, direct-open behaviour, shared state. Entry points name file and route (`prototype/<page>.html#/…`).
 - **Style per pin** (required): as `annotate` step 7 says, in DS token names; with a baseline, "Style change" lines `property: before → after`, "New" or "No style change"; local components and untokenised values flagged.
+- **Behaviour of editable or interactive components** (required for them): `annotate` step 7b, the folder in `pkg.json > anatomy`. Without it the developer's agent guesses (the lesson of the first packages of an editor with 25 units: invented toasts, limits and keys). `finalize` copies it to `anatomy/`, links each unit to it, and `AGENTS.md` gets the rules against inventing.
+- **Tokens** (`handoff.tokens: true`): `finalize` writes `tokens.json` (the DS semantic tokens with resolved values, light mode) so the developer reads values by token name.
 
 ## Step 7. Appendices
 1. **Feature list:** step 5.
@@ -113,6 +115,7 @@ CSV files are UTF-8 with BOM (Excel).
 - Wireflow board on the work-item page, title has the version; every screen in `screens.json` has a working `figma` link.
 - Spec check passes; every unit has a screen or is listed as unmatched; `screens/` holds only `screens.json`; `AGENTS.md` exists when there is a spec.
 - Every pin has style notes; values match computed style; every `before → after` has both sides.
+- No unit with screens has neither pins nor `anatomy/<unit>.md` (`spec_md.py check` warns; `handoff.requireNotes: error` stops). `AGENTS.md` has the section "do not invent" and lists only the sources that are in the package; `gaps.md` is there for the questions developers send back.
 - (b): no disabled or dimmed out-of-scope UI, toast on click. (c): hidden items invisible and not focusable, no empty containers, layout fine at 400/768/1280 px, hide list in the spec.
 - No real personal data; mock features marked. Nothing outside the feature without a stated reason.
 - Zip under `handoff.maxZipMB`, or the user was told why and how to send it instead.

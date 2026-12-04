@@ -249,6 +249,7 @@ def check(a):
         if meta["ds"] != cur:
             warn.append(f'spec/index.md states DS "{meta["ds"]}" but the project uses "{cur}". Re-check styles or note the mismatch.')
     used = set()
+    no_notes = []   # units with screens but no pinned element and no anatomy file: a developer has no measured style or behaviour
     for p in [spec / f"{n}.md" for n in sorted(special(cfg))] + units:
         if not p.exists():
             continue
@@ -266,7 +267,10 @@ def check(a):
             if not (p.parent / link).exists():
                 err.append(f"{p.relative_to(root)}: link to a missing file: {link}")
         if p in units:
-            used.update(re.findall(r"^#{3}\s+(S\d+[a-z]?)\s+·", s, re.M))
+            unit_screens = re.findall(r"^#{3}\s+(S\d+[a-z]?)\s+·", s, re.M)
+            used.update(unit_screens)
+            if unit_screens and not re.search(r"\|\s*S\d+[a-z]?-\d+\s*\|", s) and not (root / "anatomy" / p.name).is_file():
+                no_notes.append(p.stem)
             if f"({p.name}" not in index and f"{p.name})" not in index:
                 err.append(f"spec/index.md does not list {p.name}.")
             if has_screens:
@@ -277,6 +281,13 @@ def check(a):
                     err.append(f"{p.name}: pin {pin_s}-{pin_n} points to a screen that is not in screens.json.")
                 elif int(pin_n) > len(sc.get("pins", [])):
                     err.append(f"{p.name}: pin {pin_s}-{pin_n} exceeds the pin count of the screen ({len(sc.get('pins', []))}).")
+    level = (((cfg or {}).get("handoff") or {}).get("requireNotes")) or "warn"
+    if no_notes and level != "off":
+        (err if level == "error" else warn).append(
+            f"{len(no_notes)} of {len(units)} unit(s) have screens but no pinned element and no anatomy/<unit>.md "
+            f"({', '.join(no_notes[:8])}{', …' if len(no_notes) > 8 else ''}): developers and their agents get no measured "
+            "style or behaviour for them and will guess. Pin the elements (annotate step 7) or measure the blocks (annotate "
+            "step 7b); handoff.requireNotes = off|warn|error.")
     arc_name = kitconf.spec_files(cfg)["archive"]
     for uid, status in sorted(kitconf.dropped_units(cfg, spec).items()):
         if (spec / f"{uid}.md") in units:
@@ -896,6 +907,26 @@ def selftest_notes():
             with contextlib.redirect_stdout(out), contextlib.suppress(SystemExit):
                 check(NS(root=d, screens=None))
             assert 'WARN:  FR-02.md looks dropped or replaced ("Dropped in 1.1.0")' in out.getvalue() and "FR-01.md looks" not in out.getvalue(), out.getvalue()
+            # K2: a unit with screens but no pinned element and no anatomy file is a WARN (handoff.requireNotes = warn)
+            (r / "spec/FR-03.md").write_text("# FR-03 · Plain\n\n### S02 · Plain screen\nNo pins here.\n", encoding="utf-8")
+            (r / "spec/index.md").write_text((r / "spec/index.md").read_text(encoding="utf-8") + "| [FR-03](FR-03.md) |\n", encoding="utf-8")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.suppress(SystemExit):
+                check(NS(root=d, screens=None))
+            o = out.getvalue()
+            assert "WARN:  1 of 3 unit(s) have screens but no pinned element and no anatomy/<unit>.md (FR-03)" in o and "FR-01" not in o.split("WARN:  1 of 3")[1].split(")")[0], o
+            (r / "anatomy").mkdir()
+            (r / "anatomy/FR-03.md").write_text("# FR-03\n", encoding="utf-8")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.suppress(SystemExit):
+                check(NS(root=d, screens=None))
+            assert "no pinned element" not in out.getvalue(), out.getvalue()
+            (r / "anatomy/FR-03.md").unlink()
+            (r / "kit.config.json").write_text(json.dumps({"handoff": {"requireNotes": "error"}}), encoding="utf-8")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.suppress(SystemExit):
+                check(NS(root=d, screens=None))
+            assert "ERROR: 1 of 3 unit(s) have screens but no pinned element" in out.getvalue(), out.getvalue()
         finally:
             os.chdir(cwd)
 

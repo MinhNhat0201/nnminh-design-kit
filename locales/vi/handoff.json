@@ -34,8 +34,20 @@
  "handoff.agents.grep": "- Tra bằng grep: {labels}.",
  "handoff.agents.archived": "- Đơn vị đã thay hoặc đã bỏ ({ids}) ở `spec/{file}`; chỉ đọc khi cần truy vết.",
  "handoff.agents.tokens": "Nguồn token: {ds} (token `{prefix}*`); thành phần cục bộ của app có tiền tố `{local}` (liệt kê ở `spec/index.md`).",
- "handoff.agents.note": "Lưu ý: prototype là bản mẫu để xem hành vi và giao diện, dữ liệu là mock; không chép mã prototype vào sản phẩm.",
+ "handoff.agents.note": "Lưu ý: dữ liệu của prototype là mock; hành vi lấy từ prototype và spec, nhưng không chép mã prototype vào sản phẩm (dựng lại bằng component của sản phẩm).",
  "handoff.spec.imagesOnBoard": "Ảnh màn ở bảng wireflow Figma: mở link `figma` của từng màn trong `screens/screens.json`.",
  "handoff.layer.lock": "khoá phạm vi · {name}",
- "handoff.layer.hide": "ẩn phạm vi · {name}"
+ "handoff.layer.hide": "ẩn phạm vi · {name}",
+ "handoff.agents.buildTitle": "## Khi dựng từ gói này: không tự bịa",
+ "handoff.agents.buildIntro": "Nguồn theo thứ tự, dừng ở nguồn đầu tiên có câu trả lời:",
+ "handoff.agents.srcSpec": "1. `spec/<mã>.md`: quy tắc nghiệp vụ và các câu hỏi cần xác nhận.",
+ "handoff.agents.srcAnatomy": "{n}. `anatomy/<mã>.md` (dữ liệu `anatomy/<mã>.json`): giải phẫu khối đo từ prototype đang chạy: cây phần tử, phần tử sửa tại chỗ, kéo được hoặc ẩn, nút và lựa chọn của menu, kết quả bấm thử từng nút (số lượng, giới hạn, hộp thoại), style kèm tên token. Đơn vị không có tệp ở đây là chưa đo: dùng các nguồn còn lại.",
+ "handoff.agents.srcTokens": "{n}. `tokens.json`: giá trị token ({ds}). Dùng tên token, không dùng giá trị thô.",
+ "handoff.agents.srcProto": "{n}. Prototype chạy được: nguồn hành vi (xem \"Xem một màn\"). Mã của prototype không chép vào sản phẩm.",
+ "handoff.agents.buildRules": "Quy tắc:\n- Hành vi, giới hạn, chữ hiển thị, thông báo mà không nguồn nào nêu thì không tự thêm: không tự thêm toast, hộp xác nhận, giới hạn số lượng, hoạt ảnh, phím tắt, trạng thái. Ghi vào `gaps.md` (đơn vị, màn, câu hỏi) rồi hỏi BA hoặc PD.\n- Các nguồn nói khác nhau: báo cả hai chỗ, không tự chọn bên nào.\n- Phần tử ghi ẨN ở anatomy còn trong mã prototype nhưng người dùng không thấy: không dựng lại.\n- Mỗi chỗ dựng ghi chú trong mã là theo nguồn nào (ví dụ `spec <mã>.<số quy tắc>`, `anatomy <mã> <phép thử>`).\n- Đo lại một phần tử: chạy prototype rồi `getComputedStyle` trong Playwright hoặc DevTools.",
+ "handoff.agents.gaps": "Chỗ phải hỏi ghi vào `gaps.md` (có mẫu sẵn). Khi BA trả lời, bản sau của gói chuyển câu trả lời thành quy tắc trong spec.",
+ "handoff.spec.anatomy": "Giải phẫu khối (đo từ prototype): [anatomy/{code}.md](../anatomy/{code}.md)",
+ "handoff.gaps.title": "# Chỗ cần hỏi",
+ "handoff.gaps.intro": "Dev hoặc agent ghi mỗi chỗ mà spec, giải phẫu khối và prototype đều không trả lời. Không tự đoán và dựng. BA trả lời ở cột cuối; bản sau của gói đưa câu trả lời vào spec.",
+ "handoff.gaps.cols": "| Đơn vị | Màn | Câu hỏi | Ai hỏi | Trả lời của BA |\n|---|---|---|---|---|"
 }

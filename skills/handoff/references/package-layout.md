@@ -12,6 +12,10 @@
   prototype/                multi-page: pages, shared files, images, fonts; same relative paths as the app
   spec/                     Markdown spec (annotate): index.md, flows.md, <unit>.md, cross-page.md, archive.md
                             (the last two are named by kit.config.json > handoff.specFiles)
+  anatomy/                  block anatomy measured from the prototype (annotate step 7b): <unit>.md, <unit>.json
+                            (copied from pkg.json > anatomy); a unit without a file has not been measured
+  tokens.json               DS semantic tokens, resolved values, light mode (handoff.tokens: true)
+  gaps.md                   template: what developers and agents ask BA, and the answers (handoff.gaps, default on)
   design-spec.html          ONLY when someone needs a visual copy; generated from spec/, never edited by hand
   requirements/
     checklist-feature.csv   feature list (step 5)
@@ -56,6 +60,9 @@ Write in the project language. Keep only rows for files the package has (drop `c
 |---|---|
 | Scope, units and screens, unmatched items, out of scope | `spec/index.md` |
 | One unit: business rules, screens (route, how to reach, Figma link), design notes (components, tokens, states) | `spec/<unit>.md` |
+| How an editable or interactive component behaves: structure, what each button does, limits, keys, styles in pt and tokens | `anatomy/<unit>.md` |
+| A token's value | `tokens.json` |
+| A question the spec, the anatomy and the prototype do not answer | write it in `gaps.md` |
 | Feature list | `requirements/checklist-feature.csv` |
 | Page changes and data between pages (multi-page) | `spec/cross-page.md` |
 | See one screen | the screen's `route` in `screens/screens.json` on the package prototype, or its `figma` link |

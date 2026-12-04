@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.14.0 · 2026-12-04
+A developer's agent read `AGENTS.md` of a 25-unit package and still invented behaviour (toasts, limits, keys) when it built blocks, timelines and diagrams: the spec had a few rules and no pins for 24 of the 25 units, `AGENTS.md` only said where to read, nothing told the agent what to do when the answer was not there, and the package carried no tokens. The developer's own fix was to run the prototype, measure it with Playwright and read a token file. The package now does that work.
+
+Handoff
+- `AGENTS.md` of a package with a spec has a section "do not invent" (`handoff.agents.build*`, vi and en): the sources in order, listing only those that are in the package (spec, `anatomy/`, `tokens.json`, the prototype), what is never added without a source (toast, confirm dialog, limit, animation, shortcut, state), "write it in `gaps.md` and ask", sources that disagree are reported not chosen, elements the anatomy marks HIDDEN are not rebuilt, notes in the code say which source each piece follows. `handoff.agents.note` no longer contradicts the prototype as the source of behaviour: take behaviour from it, do not copy its code.
+- `handoff.tokens: true`: `pkg.py finalize` writes `tokens.json`, the DS semantic tokens (`ds.json > tokens.roles` and `tokens.scale` prefixes, plus `handoff.tokensInclude`) with resolved values, light mode. A value that cannot be resolved is left out.
+- `gaps.md`: a template for the questions developers and agents send back (unit, screen, question, who, BA answer); `handoff.gaps` (default on).
+- `pkg.json > anatomy`: folder of unit files from the anatomy scripts; `finalize` copies it to `anatomy/` and writes a link line under the title of each `spec/<unit>.md` that has one. File references to `anatomy/…` are checked with the others.
+
+Annotate
+- `spec_md.py check`: a unit with screens but no pinned element and no `anatomy/<unit>.md` is a WARN (one line with the count and the first units); `handoff.requireNotes` = `off`, `warn` (default) or `error`.
+- New step 7b and `references/anatomy.md`: block anatomy. `skills/annotate/scripts/anatomy/` (`anatomy.js`, `page-fns.js`, `render.js`, `text.js`) measures a component of the running prototype with Playwright (served with `page.route`, no port): element tree with editable, draggable and hidden flags, styles with token names (and a project unit, e.g. pt), toolbar and menu options, the effect of each button (counts, limits by pressing until it stops, dialogs, toasts), generic actions (edit, clear, duplicate, delete, undo, redo, keys), item actions, hover layer, unit probes. Visible controls outside the viewport or at the corner are listed as warnings. The project supplies an adapter file (selectors, button names, how to reach a sample state and add a block); texts in `annotate.anatomy.*` (vi, en). Not covered: drag and drop.
+- Step 10 checks that every editable or interactive unit has pins or anatomy.
+
+Handoff skill
+- Step 6 asks for the behaviour of editable components (anatomy) and step 10 for no unit without pins or anatomy; package layout lists `anatomy/`, `tokens.json`, `gaps.md`.
+
+Config: `handoff.tokens`, `handoff.tokensInclude`, `handoff.requireNotes`, `handoff.gaps` (checked by `kitconf.py`, documented in `docs/config.md`).
+
+Tests: `pkg.py --selftest` (tokens, gaps, anatomy copy and link, the building section with and without anatomy and tokens), `spec_md.py --selftest` (warn, quiet with an anatomy file, error level).
+
 ## 0.13.0 · 2026-12-03
 A handoff cycle ran the same checks and took the same screenshots several times: `review` re-ran the browser checks of `validate`, `handoff` re-ran both, `annotate` and `handoff` each captured every screen, and every script printed its whole result into the conversation. Each kind of check now has one owner, other skills read its result, and detail goes to a file. Behaviour change: the default output of three scripts is at most three lines (`--verbose` restores the old text), `pkg.py capture` captures only the screens that changed, and `handoff` captures through `pkg.py capture`.
 

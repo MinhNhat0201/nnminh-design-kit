@@ -44,7 +44,7 @@ DEFAULTS = {
                 "itemLabel": "", "grepLabels": [], "dsLabel": "auto", "dsLabelCheck": "warn",
                 "specFiles": {"archive": "archive.md", "crossPage": "cross-page.md", "legacy": []},
                 "csv": {"feature": None, "qc": None}, "pre": None, "post": None, "specFields": {},
-                "smokeWidths": [400, 768, 1280]},
+                "smokeWidths": [400, 768, 1280], "tokens": False, "tokensInclude": [], "requireNotes": "warn", "gaps": True},
     "email": {"subject": "[{app}] Design - {feature} - {version}", "attachLimitMB": 3, "demoLinks": True, "maxItems": 12,
               "template": None},
     "deploy": {"type": "none", "site": None},
@@ -775,6 +775,10 @@ def check(cfg):
         errs.append("handoff.dsLabelCheck must be one of " + ", ".join(CHECK_LEVELS))
     if not isinstance(h.get("grepLabels"), list):
         errs.append("handoff.grepLabels must be a list of strings")
+    if h.get("requireNotes") not in CHECK_LEVELS:
+        errs.append("handoff.requireNotes must be one of " + ", ".join(CHECK_LEVELS))
+    if not isinstance(h.get("tokensInclude"), list):
+        errs.append("handoff.tokensInclude must be a list of token name prefixes")
     sw = h.get("smokeWidths")
     if not isinstance(sw, list) or not sw or not all(isinstance(x, int) and x >= 200 for x in sw):
         errs.append("handoff.smokeWidths must be a non-empty list of widths in px (at least 200), e.g. [400, 768, 1280]")

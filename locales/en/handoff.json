@@ -34,8 +34,20 @@
  "handoff.agents.grep": "- Find with grep: {labels}.",
  "handoff.agents.archived": "- Replaced or removed units ({ids}) are in `spec/{file}`; read only for traceability.",
  "handoff.agents.tokens": "Token source: {ds} (tokens `{prefix}*`). Local components of the app use the prefix `{local}` (listed in `spec/index.md`).",
- "handoff.agents.note": "Note: the prototype is a sample to show behaviour and look; data is mock. Do not copy prototype code into the product.",
+ "handoff.agents.note": "Note: the prototype data is mock; take behaviour from the prototype and the spec, but do not copy prototype code into the product (rebuild it with the product's components).",
  "handoff.spec.imagesOnBoard": "Screen images are on the Figma wireflow board: open the `figma` link of each screen in `screens/screens.json`.",
  "handoff.layer.lock": "lock {name}",
- "handoff.layer.hide": "hide {name}"
+ "handoff.layer.hide": "hide {name}",
+ "handoff.agents.buildTitle": "## Building from this package: do not invent",
+ "handoff.agents.buildIntro": "Sources in this order; stop at the first that answers:",
+ "handoff.agents.srcSpec": "1. `spec/<code>.md`: business rules and the questions to confirm.",
+ "handoff.agents.srcAnatomy": "{n}. `anatomy/<code>.md` (data in `anatomy/<code>.json`): block anatomy measured from the running prototype: element tree, which elements edit in place, drag or are hidden, buttons and menu options, the result of pressing each button (counts, limits, dialogs), styles with token names. A unit with no file here has not been measured: use the other sources.",
+ "handoff.agents.srcTokens": "{n}. `tokens.json`: token values ({ds}). Use the token name, never the raw value.",
+ "handoff.agents.srcProto": "{n}. The running prototype: the source of behaviour (see \"Viewing a screen\"). Do not copy prototype code into the product.",
+ "handoff.agents.buildRules": "Rules:\n- Behaviour, limits, visible text or messages that no source states are not added: no toast, confirm dialog, count limit, animation, shortcut or state of your own. Write it in `gaps.md` (unit, screen, question) and ask BA or the designer.\n- Sources disagree: report both places, do not pick a side.\n- An element marked HIDDEN in the anatomy is still in the prototype code but users cannot see it: do not rebuild it.\n- Note in the code which source each piece follows (for example `spec <code>.<rule>`, `anatomy <code> <probe>`).\n- Measure an element again: run the prototype and `getComputedStyle` in Playwright or DevTools.",
+ "handoff.agents.gaps": "Open questions go to `gaps.md` (a template is included). When BA answers, the next version of the package turns the answer into a spec rule.",
+ "handoff.spec.anatomy": "Block anatomy (measured from the prototype): [anatomy/{code}.md](../anatomy/{code}.md)",
+ "handoff.gaps.title": "# Open questions",
+ "handoff.gaps.intro": "Developers or their agents write every point that the spec, the block anatomy and the prototype all leave open. Do not guess and build. BA answers in the last column; the next version of the package moves the answer into the spec.",
+ "handoff.gaps.cols": "| Unit | Screen | Question | Asked by | BA answer |\n|---|---|---|---|---|"
 }

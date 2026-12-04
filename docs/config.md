@@ -51,7 +51,11 @@ Scripts find `kit.config.json` by walking up from the current directory. `script
     "csv": { "feature": null, "qc": null },
     "pre": null,
     "post": null,
-    "specFields": {}
+    "specFields": {},
+    "tokens": false,
+    "tokensInclude": [],
+    "requireNotes": "warn",
+    "gaps": true
   },
   "email": {
     "subject": "[{app}] Design - {feature} - {version}",
@@ -120,6 +124,10 @@ Scripts find `kit.config.json` by walking up from the current directory. `script
 | `handoff.csv.feature`, `handoff.csv.qc` | CSV headers: `null` (locale), a comma string or list in the standard column order, or an object `{role: header}` (roles: feature `code, feature, group, screen, behaviour, inputs, expected, status, dependencies`; qc `id, unit, preconditions, steps, expected, result, notes`). `init` writes them; `finalize` warns when the package header differs. `pkg.json > csv` (same shape) overrides them for one package (headers kept from its earlier versions) | `null` | `handoff`, `share` |
 | `handoff.pre`, `handoff.post` | project commands run before and after `pkg.py finalize` (after the zip). `{pkg}`, `{config}`, `{zip}`, `{root}` are replaced (shell-quoted); also in the environment as `KIT_PKG`, `KIT_CONFIG`, `KIT_ZIP`. A failing command stops finalize | `null` | `handoff` |
 | `handoff.smokeWidths` | viewport widths in px for `pkg.py smoke` (the unpacked package opened in Chromium) | `[400, 768, 1280]` | `handoff` |
+| `handoff.tokens` | write `tokens.json` into the package: the DS semantic tokens (ds.json > tokens.roles and tokens.scale prefixes, plus `tokensInclude`) with resolved values, light mode | `false` | `handoff` |
+| `handoff.tokensInclude` | extra token name prefixes for `tokens.json`, e.g. `["--mds-white", "--mds-num-border-width-"]` | `[]` | `handoff` |
+| `handoff.requireNotes` | `spec_md.py check` on a unit that has screens but no pinned element and no `anatomy/<unit>.md`: `off`, `warn`, `error` | `warn` | `handoff`, `annotate` |
+| `handoff.gaps` | write the template `gaps.md` (open questions from developers and their agents) into a package with a spec | `true` | `handoff` |
 | `email.subject` | subject template | as above | `share` |
 | `email.attachLimitMB` | largest zip attached to a draft; bigger zips get a link instead | `3` (what mail connectors usually accept per call) | `share` |
 | `email.demoLinks` | `false`: the email has no demo, prototype or flow link at all | `true` | `share` |
