@@ -1122,15 +1122,15 @@ def copy_anatomy(pc, config, pkg):
 
 
 def link_anatomy(cfg, pkg):
-    """A spec unit that has anatomy/<unit>.md points to it, once, under its title."""
+    """A spec unit that has anatomy/<unit>.md gets one line that points to it, under its title (idempotent)."""
     for a in sorted((pkg / "anatomy").glob("*.md")):
         f = pkg / "spec" / a.name
         if not f.is_file():
             continue
         s = f.read_text(encoding="utf-8")
-        if f"anatomy/{a.name}" in s:
-            continue
         line = t(cfg, "handoff.spec.anatomy", code=a.stem)
+        if line in s:
+            continue
         s2, k = re.subn(r"^(#\s+.*\n)", lambda m: m.group(1) + "\n" + line + "\n", s, count=1, flags=re.M)
         f.write_text(s2 if k else s.rstrip("\n") + "\n\n" + line + "\n", encoding="utf-8")
 
