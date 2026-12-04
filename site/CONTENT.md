@@ -1,4 +1,4 @@
-# Landing page content: Prototype Kit
+# Landing page content: Design Kit
 
 The copy of the live landing page (`site/index.html`, version 0.13.0), section by section, in English and Vietnamese.
 English is the HTML source; Vietnamese comes from the page's language dictionary and shows when a visitor picks **VI** (or the browser language is Vietnamese).
@@ -13,8 +13,8 @@ Notes in *[brackets and italics]* describe layout, not page text.
 
 ## 0. Page meta
 - **Title**
-  - EN: Prototype Kit: Claude Code skills from idea to design handoff
-  - VI: Prototype Kit: Bộ skill Claude Code từ ý tưởng đến bàn giao thiết kế
+  - EN: Design Kit: Claude Code skills from idea to design handoff
+  - VI: Design Kit: Bộ skill Claude Code từ ý tưởng đến bàn giao thiết kế
 - **Description**
   - EN: 18 Claude Code skills that take a design from requirement to a checked handoff, with any design system. People decide; the kit checks.
   - VI: 18 skill Claude Code đưa thiết kế từ yêu cầu đến bàn giao đã kiểm tra, với mọi design system. Người quyết định, kit kiểm tra.
@@ -22,7 +22,7 @@ Notes in *[brackets and italics]* describe layout, not page text.
 
 ## 1. Header
 
-*[Floating glass pill, sticky. Left: logo + "Prototype Kit". Centre: links. Right: EN/VI switch, light/dark toggle, Install button. Under 480 px the Install button hides; under 390 px only the logo icon stays.]*
+*[Floating glass pill, sticky. Left: logo + "Design Kit". Centre: links. Right: EN/VI switch, light/dark toggle, Install button. Under 480 px the Install button hides; under 390 px only the logo icon stays.]*
 
 - **Link**
   - EN: Features
@@ -49,8 +49,8 @@ Notes in *[brackets and italics]* describe layout, not page text.
   - EN: From idea to developer handoff, with your design system.
   - VI: Từ ý tưởng đến bàn giao cho developer, với design system của bạn.
 - **Lede**
-  - EN: Prototype Kit is a free Claude Code plugin with 18 skills. It takes a requirement to a checked prototype, a spec and one handoff package. People decide; the kit checks.
-  - VI: Prototype Kit là plugin Claude Code miễn phí gồm 18 skill. Kit đưa một yêu cầu thành prototype đã kiểm tra, spec và một gói bàn giao. Người quyết định, kit kiểm tra.
+  - EN: Design Kit is a free Claude Code plugin with 18 skills. It takes a requirement to a checked prototype, a spec and one handoff package. People decide; the kit checks.
+  - VI: Design Kit là plugin Claude Code miễn phí gồm 18 skill. Kit đưa một yêu cầu thành prototype đã kiểm tra, spec và một gói bàn giao. Người quyết định, kit kiểm tra.
 - **Primary button (→ #install)**
   - EN: Install the kit
   - VI: Cài đặt kit
@@ -374,8 +374,8 @@ Notes in *[brackets and italics]* describe layout, not page text.
 - **Commands (same in both languages):**
 
   ```
-  /plugin marketplace add MinhNhat0201/nnminh-prototype-kit
-  /plugin install kit@nnminh-prototype-kit
+  /plugin marketplace add MinhNhat0201/nnminh-design-kit
+  /plugin install kit@nnminh-design-kit
   ```
 
 - **Button (→ GitHub)**
@@ -434,8 +434,8 @@ Notes in *[brackets and italics]* describe layout, not page text.
   - EN: Claude Code skills for prototypes and design handoff.
   - VI: Skill Claude Code cho prototype và bàn giao thiết kế.
 - **Copyright**
-  - EN: © 2026 Prototype Kit by nnminh. MIT licence.
-  - VI: © 2026 Prototype Kit bởi nnminh. Giấy phép MIT.
+  - EN: © 2026 Design Kit by nnminh. MIT licence.
+  - VI: © 2026 Design Kit bởi nnminh. Giấy phép MIT.
 - **Column heading**
   - EN: Docs
   - VI: Tài liệu

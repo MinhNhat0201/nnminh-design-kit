@@ -573,7 +573,7 @@ def generate(a):
     write(out / "rules.md", rules_md(T, label, prefix, a.font, adjusted, comps, rows, skip))
     write(out / "library.html", library_html(T, lang, label, a.name, prefix, cls, bundle, res, pals, modes, styles, typo, radius, a.font, icons, mode_default))
     write(out / "flutter" / f"{a.name.replace('-', '_')}_theme.dart", flutter_dart(a.name, label, res, modes, sp, typo, radius, styles, a.font, dens, sizes, a.font_display))
-    notice = (f"{label} {PROFILE_VERSION}\nGenerated on {today} by the adopt skill of the prototype kit from the {a.preset} preset.\n"
+    notice = (f"{label} {PROFILE_VERSION}\nGenerated on {today} by the adopt skill of the design kit from the {a.preset} preset.\n"
               f"Brand palette generated from the seed {seed}; prefix {prefix}; radius {a.radius} px; font {a.font}"
               + (f", display font {a.font_display}" if a.font_display else "") + " (not bundled).\n\n"
               + (preset_dir / "NOTICE").read_text(encoding="utf-8"))

@@ -1,20 +1,20 @@
-# Prototype Kit
+# Design Kit
 
-Prototype Kit is a Claude Code plugin with 18 skills for design work, from requirement to developer handoff. It plans the work, builds HTML, React or Vue prototypes with your design system (DS), checks them in the browser, writes the spec, puts the flows on Figma and packages everything for BA, QC and developers. After development, it compares the developers' build with the approved prototype.
+Design Kit is a Claude Code plugin with 18 skills for design work, from requirement to developer handoff. It plans the work, builds HTML, React or Vue prototypes with your design system (DS), checks them in the browser, writes the spec, puts the flows on Figma and packages everything for BA, QC and developers. After development, it compares the developers' build with the approved prototype.
 
 The kit works with any DS. Each project points the kit at its DS through `kit.config.json` and a profile in `ds/<name>/`. No DS yet? `adopt` builds a base one from a preset.
 
 A person makes every design decision. The kit does the work, runs the checks and records who decided what, and why.
 
-Website: [nnminh-prototype-kit.vercel.app](https://nnminh-prototype-kit.vercel.app) · Repository: `MinhNhat0201/nnminh-prototype-kit`
+Website: [nnminh-design-kit.vercel.app](https://nnminh-design-kit.vercel.app) · Repository: `MinhNhat0201/nnminh-design-kit`
 
 ## Install
 
 In Claude Code:
 
 ```
-/plugin marketplace add MinhNhat0201/nnminh-prototype-kit
-/plugin install kit@nnminh-prototype-kit
+/plugin marketplace add MinhNhat0201/nnminh-design-kit
+/plugin install kit@nnminh-design-kit
 ```
 
 Call a skill as `/kit:<skill>`. Claude also picks the right skill from a plain request, such as "build the settings screen" or "package feature 1234 for QC".

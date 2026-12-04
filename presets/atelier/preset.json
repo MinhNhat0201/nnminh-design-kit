@@ -4,8 +4,8 @@
   "description": "Dark-first aesthetic layer: warm neutral surfaces that lighten step by step, text hierarchy by tone, the brand colour kept for the main action and the selected state, surfaces lit by an inset sheen, a display face for headings and labels. Light mode included. Works with shadcn/ui and shadcn-vue components through the same alias layer as the shadcn preset.",
   "upstream": {
     "project": "Atelier design system (portfolio design system of the kit author)",
-    "url": "https://github.com/MinhNhat0201/nnminh-prototype-kit/tree/main/presets/atelier",
-    "repository": "https://github.com/MinhNhat0201/nnminh-prototype-kit",
+    "url": "https://github.com/MinhNhat0201/nnminh-design-kit/tree/main/presets/atelier",
+    "repository": "https://github.com/MinhNhat0201/nnminh-design-kit",
     "licence": "MIT",
     "copyright": "Copyright (c) 2026 MinhNhat0201"
   },
