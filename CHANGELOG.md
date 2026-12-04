@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.14.1 · 2026-12-04
+The kit has a new name. "Prototype Kit" described one step in the middle of a flow that runs from a requirement to a checked developer build, and the repository carried the owner's name in a way that made the install command and the web address easy to clash with other projects. The repository is now `nnminh-design-kit` and the product is "Design Kit". The plugin is still `kit`, so skills, commands and project files do not change.
+
+Naming
+- Repository, marketplace and website: `MinhNhat0201/nnminh-design-kit`, marketplace `nnminh-design-kit`, `nnminh-design-kit.vercel.app`. Install with `/plugin marketplace add MinhNhat0201/nnminh-design-kit` and `/plugin install kit@nnminh-design-kit`.
+- Display name "Prototype Kit" is now "Design Kit" in the README, the landing page (English and Vietnamese), `site/CONTENT.md` and the preset `NOTICE` files. `adopt.py` writes "the design kit" in the `NOTICE` of a new DS profile.
+- Not changed: the plugin name `kit`, the `/kit:*` commands, skill names, `kit.config.json` keys, locale files and rules. Projects that use the kit need no edit.
+
+Upgrade
+- A machine that installed `kit@nnminh-prototype-kit` removes that plugin and its marketplace, then adds the new marketplace and installs again with the two commands above. Until then the old install keeps working but may not receive updates.
+- A `NOTICE` written by an earlier `adopt.py` still says "prototype kit". It is text only.
+- `validation.py status` compares the kit version, so the first run after the update reports a stale result once.
+
 ## 0.14.0 · 2026-12-04
 A developer's agent read `AGENTS.md` of a 25-unit package and still invented behaviour (toasts, limits, keys) when it built blocks, timelines and diagrams: the spec had a few rules and no pins for 24 of the 25 units, `AGENTS.md` only said where to read, nothing told the agent what to do when the answer was not there, and the package carried no tokens. The developer's own fix was to run the prototype, measure it with Playwright and read a token file. The package now does that work.
 
