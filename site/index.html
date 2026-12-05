@@ -25,6 +25,20 @@
   document.documentElement.setAttribute("lang", l);
 })();
 </script>
+<script>
+// Motion is on unless the visitor prefers reduced motion, the URL has ?motion=off, or IntersectionObserver is missing.
+(function () {
+  var on = false;
+  try {
+    on = !(matchMedia("(prefers-reduced-motion: reduce)").matches || /[?&]motion=off\b/.test(location.search) || !("IntersectionObserver" in window));
+  } catch (e) {}
+  if (on) {
+    document.documentElement.classList.add("js-motion");
+    // Fail-safe independent of DOMContentLoaded (a deferred script that is slow or hangs blocks it): after 2.5 s without the library, show everything.
+    setTimeout(function () { if (!window.Motion) document.documentElement.classList.remove("js-motion"); }, 2500);
+  }
+})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Manrope:wght@500;600;700&display=swap" rel="stylesheet">
@@ -167,6 +181,21 @@
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 6rem; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+/* Load and scroll reveal (assets/motion-mini.js). Hidden only while html.js-motion is set; each element gets .mo-in when its animation ends. */
+html.js-motion .hero > .wrap > *:not(.mo-in),
+html.js-motion .sec > .wrap > *:not(:has(.flowmap)):not(.mo-in),
+html.js-motion .flowmap .fm-ctx:not(.mo-in),
+html.js-motion .flowmap .fm-zone-h:not(.mo-in),
+html.js-motion .flowmap .fm-grid > li:not(.mo-in),
+html.js-motion .flowmap .fm-loop > li:not(.mo-in) { opacity: 0; }
+@media print {
+  html.js-motion .hero > .wrap > *,
+  html.js-motion .sec > .wrap > *:not(:has(.flowmap)),
+  html.js-motion .flowmap .fm-ctx,
+  html.js-motion .flowmap .fm-zone-h,
+  html.js-motion .flowmap .fm-grid > li,
+  html.js-motion .flowmap .fm-loop > li { opacity: 1 !important; }
+}
 body { margin: 0; background: var(--bg); color: var(--fg); font: 400 1rem/1.6 var(--sans); letter-spacing: -0.01em; -webkit-font-smoothing: antialiased; overflow-x: clip; }
 body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: var(--bg-layer) center / cover no-repeat; opacity: var(--bg-img); }
 a { color: inherit; text-decoration: none; }
@@ -633,6 +662,45 @@ footer { border-top: 1px solid var(--line); padding: 5rem 0 2.5rem; }
   </div>
 </footer>
 
+<script src="assets/motion-mini.js" defer></script>
+<script>
+// Load and scroll reveal with Motion (animate + inView). Does nothing when motion is off (no html.js-motion).
+(function () {
+  var root = document.documentElement;
+  if (!root.classList.contains("js-motion")) return;
+  var EASE = [0.22, 1, 0.36, 1];
+  var CLEAR = ["opacity", "filter", "transform"];
+  function off() { root.classList.remove("js-motion"); }
+  function reveal(el, delay) {
+    var a = window.Motion.animate(el, { opacity: [0, 1], filter: ["blur(12px)", "blur(0px)"], transform: ["translateY(10px)", "none"] }, { duration: 0.8, ease: EASE, delay: delay });
+    var done = function () { el.classList.add("mo-in"); CLEAR.forEach(function (k) { el.style.removeProperty(k); }); };
+    a.finished.then(done, done);
+  }
+  function once(el, fn) {
+    var stop;
+    stop = window.Motion.inView(el, function () { if (typeof stop === "function") stop(); fn(); }, { margin: "0px 0px -6% 0px" });
+  }
+  function init() {
+    // The head timer may already have switched motion off (slow bundle): then leave the page as it is.
+    if (!root.classList.contains("js-motion")) return;
+    // Deferred scripts run before DOMContentLoaded, so a missing Motion here means the bundle failed to load.
+    if (!window.Motion) return off();
+    try {
+      document.querySelectorAll(".hero > .wrap > *").forEach(function (el, i) { reveal(el, i * 0.07); });
+      var n = 0;
+      function slot() { var d = n++ * 0.08; requestAnimationFrame(function () { n = 0; }); return d; }
+      document.querySelectorAll(".sec > .wrap > *:not(:has(.flowmap))").forEach(function (el) { once(el, function () { reveal(el, slot()); }); });
+      var flow = document.querySelector(".flowmap");
+      if (flow) {
+        var items = flow.querySelectorAll(".fm-ctx, .fm-zone-h, .fm-grid > li, .fm-loop > li");
+        var step = Math.min(0.09, 1.5 / items.length);
+        once(flow, function () { items.forEach(function (el, i) { el.setAttribute("data-mo-order", i); reveal(el, i * step); }); });
+      }
+    } catch (e) { off(); }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+})();
+</script>
 <script>
 (function () {
   var REPO = "https://github.com/MinhNhat0201/nnminh-design-kit/blob/main/skills/";
