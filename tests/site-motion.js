@@ -102,6 +102,17 @@ const jump = (page, sel) => page.evaluate((s) => document.querySelector(s).scrol
     await p.context().close();
   });
 
+  await check('slow bundle: fail-safe shows content before it arrives, and it stays shown after', async () => {
+    const p = await open({}, URL, (pg) => pg.route('**/motion-mini.js', async (r) => { await new Promise((res) => setTimeout(res, 6000)); try { await r.continue(); } catch (e) {} }));
+    await p.waitForTimeout(3500);
+    assert(await shown(p, '.hero > .wrap > *'), 'hero still hidden 3.5 s into a slow bundle');
+    assert(await shown(p, '#faq .head'), '#faq .head still hidden 3.5 s into a slow bundle');
+    await p.waitForTimeout(4500);
+    assert(await shown(p, '.hero > .wrap > *') && await shown(p, '#faq .head'), 'content hidden again after the late bundle arrived');
+    assert(await p.evaluate(() => document.getAnimations().length === 0), 'late bundle started animations after the fail-safe');
+    await p.context().close();
+  });
+
   await check('deep link /#faq shows the target section', async () => {
     const p = await open({}, URL + '#faq');
     await waitShown(p, '#faq .head', 3000);

@@ -32,7 +32,11 @@
   try {
     on = !(matchMedia("(prefers-reduced-motion: reduce)").matches || /[?&]motion=off\b/.test(location.search) || !("IntersectionObserver" in window));
   } catch (e) {}
-  if (on) document.documentElement.classList.add("js-motion");
+  if (on) {
+    document.documentElement.classList.add("js-motion");
+    // Fail-safe independent of DOMContentLoaded (a deferred script that is slow or hangs blocks it): after 2.5 s without the library, show everything.
+    setTimeout(function () { if (!window.Motion) document.documentElement.classList.remove("js-motion"); }, 2500);
+  }
 })();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -677,6 +681,8 @@ footer { border-top: 1px solid var(--line); padding: 5rem 0 2.5rem; }
     stop = window.Motion.inView(el, function () { if (typeof stop === "function") stop(); fn(); }, { margin: "0px 0px -6% 0px" });
   }
   function init() {
+    // The head timer may already have switched motion off (slow bundle): then leave the page as it is.
+    if (!root.classList.contains("js-motion")) return;
     // Deferred scripts run before DOMContentLoaded, so a missing Motion here means the bundle failed to load.
     if (!window.Motion) return off();
     try {
