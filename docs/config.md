@@ -125,7 +125,7 @@ Scripts find `kit.config.json` by walking up from the current directory. `script
 | `handoff.pre`, `handoff.post` | project commands run before and after `pkg.py finalize` (after the zip). `{pkg}`, `{config}`, `{zip}`, `{root}` are replaced (shell-quoted); also in the environment as `KIT_PKG`, `KIT_CONFIG`, `KIT_ZIP`. A failing command stops finalize | `null` | `handoff` |
 | `handoff.smokeWidths` | viewport widths in px for `pkg.py smoke` (the unpacked package opened in Chromium) | `[400, 768, 1280]` | `handoff` |
 | `handoff.tokens` | write `tokens.json` into the package: the DS semantic tokens (ds.json > tokens.roles and tokens.scale prefixes, plus `tokensInclude`) with resolved values, light mode | `false` | `handoff` |
-| `handoff.tokensInclude` | extra token name prefixes for `tokens.json`, e.g. `["--mds-white", "--mds-num-border-width-"]` | `[]` | `handoff` |
+| `handoff.tokensInclude` | extra token name prefixes for `tokens.json`, e.g. `["--acme-white", "--acme-num-border-width-"]` | `[]` | `handoff` |
 | `handoff.requireNotes` | `spec_md.py check` on a unit that has screens but no pinned element and no `anatomy/<unit>.md`: `off`, `warn`, `error` | `warn` | `handoff`, `annotate` |
 | `handoff.gaps` | write the template `gaps.md` (open questions from developers and their agents) into a package with a spec | `true` | `handoff` |
 | `email.subject` | subject template | as above | `share` |
