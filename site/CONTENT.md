@@ -65,7 +65,7 @@ Notes in *[brackets and italics]* describe layout, not page text.
 
 ### 3.1 Skill flow (full-width card)
 
-*[Diagram built in HTML/CSS. Top bar: `brief`. Six numbered stages joined by arrows, each with its skills (duotone icons) and its output. Then an "After development" bar and the design system loop. Stacks vertically under 1100 px.]*
+*[Diagram built in HTML/CSS, no image. Three coloured areas, each with numbered skill cards (duotone icon, skill name, one line). Area 1, orange, "Start from scratch": row one is `brief` → `adopt` → `kickoff` → `define` → `explore` (dashed, "optional") → `prototype` → `validate`; a bent arrow leads to row two: `annotate` → `wireflow` and `mockup` (stacked, both follow `annotate`) → `handoff` → `share`, then a dashed arrow to `verify` (highlighted, tag "After development"). A neutral dashed bar for `context` sits between the areas. Area 2, purple, "Design system loop": `review` → `contribute` → `document` → `sync`, then a line that says the updated DS feeds back. Colours: orange and purple come from `--fm-o` and `--fm-p`, one value for light and one for dark; all text is at least 4.5:1. Brand logos in colour: Figma on `adopt`, `wireflow` and `mockup` (the steps that use Figma), Google Chrome on `validate`, GitHub on `verify` (the developers' build lives in a repository; the mark follows the text colour). A pill at the right of the area 1 title shows the Claude logo and "Runs in Claude Code". A small line under the diagram says the logos belong to their owners. From 1100 px down the cards stack in a grid with no arrows; the numbers give the order.]*
 
 - **Eyebrow**
   - EN: Skill flow
@@ -76,25 +76,49 @@ Notes in *[brackets and italics]* describe layout, not page text.
 - **Text**
   - EN: Start anywhere with `brief`. Each step hands its output to the next.
   - VI: Bắt đầu ở đâu cũng được với `brief`. Mỗi bước chuyển kết quả cho bước sau.
-- **Entry bar**
-  - EN: `brief` routes your request to the right step
-  - VI: `brief` chuyển yêu cầu của bạn tới đúng bước
+- **Area 1 title and line**
+  - EN: Start from scratch. From a requirement to a handoff package, then a checked build
+  - VI: Bắt đầu từ đầu. Từ yêu cầu đến gói bàn giao, rồi kiểm tra bản build
 
-| # | Stage (EN / VI) | Skills | Output (EN / VI) |
+| # | Skill | EN | VI |
 |---|---|---|---|
-| 1 | Set up / Dựng dự án | `adopt` (if no DS / nếu chưa có DS), `kickoff`, `context` | `kit.config.json`, product memory / `kit.config.json`, bộ nhớ sản phẩm |
-| 2 | Define / Xác định | `define` | Questions, waves, traceability / Câu hỏi, các đợt, truy vết |
-| 3 | Explore / Khám phá | `explore` | One chosen direction / Một hướng đã chọn |
-| 4 | Build / Dựng | `prototype`, `validate` | Screens checked in the browser / Màn hình đã kiểm tra trên trình duyệt |
-| 5 | Specify / Đặc tả | `annotate`, `wireflow`, `mockup` | Spec, Figma flow board / Spec, board luồng Figma |
-| 6 | Hand off / Bàn giao | `handoff`, `share` | One zip, email draft / Một file zip, email nháp |
+| 1 | `brief` | Routes your request to the right step | Chuyển yêu cầu của bạn tới đúng bước |
+| 2 | `adopt` | Only when no design system exists | Chỉ khi chưa có design system |
+| 3 | `kickoff` | Sets up the project, config and stack | Dựng dự án, cấu hình và stack |
+| 4 | `define` | Turns requirements into waves and traceability | Biến yêu cầu thành các đợt và truy vết |
+| 5 | `explore` | Answers open design questions (tag: optional / tuỳ chọn) | Trả lời các câu hỏi thiết kế còn mở |
+| 6 | `prototype` | Builds screens with the design system | Dựng màn hình bằng design system |
+| 7 | `validate` | Checks every screen in the browser | Kiểm tra mọi màn hình trên trình duyệt |
+| 8 | `annotate` | Writes the spec | Viết spec |
+| 9 | `wireflow` | Flow board in Figma | Board luồng trên Figma |
+| 10 | `mockup` | Screens rebuilt in Figma | Màn hình dựng lại trên Figma |
+| 11 | `handoff` | One zip for BA, QC and developers | Một file zip cho BA, QC và developer |
+| 12 | `share` | Drafts the handoff email | Soạn email bàn giao nháp |
+| 13 | `verify` | Checks the developers' build against the approved design (tag: After development / Sau khi phát triển) | So bản developer làm với thiết kế đã duyệt |
 
-- **After development bar**
-  - EN: After development: `verify` checks the developers' build against the approved design
-  - VI: Sau khi phát triển: `verify` so bản developer làm với thiết kế đã duyệt
-- **Design system loop bar**
-  - EN: Design system loop: `review` → `sync` → `contribute` → `document`, feeds back into Set up and Build
-  - VI: Vòng design system: `review` → `sync` → `contribute` → `document`, quay lại bước Dựng dự án và Dựng
+- **Context bar**
+  - EN: `context`: Project context (goals, decisions, rules) is available across the whole workflow
+  - VI: `context`: Ngữ cảnh dự án (mục tiêu, quyết định, quy tắc) dùng được xuyên suốt quy trình
+- **Area 2 title and line**
+  - EN: Design system loop. Keeps the design system current and reusable
+  - VI: Vòng design system. Giữ design system luôn mới và dùng lại được
+
+| # | Skill | EN | VI |
+|---|---|---|---|
+| 14 | `review` | Audits the apps against the design system | Kiểm tra app so với design system |
+| 15 | `contribute` | Proposes local components for the DS | Đề xuất component local lên DS |
+| 16 | `document` | Updates the DS and its docs | Cập nhật DS và tài liệu |
+| 17 | `sync` | Brings the new DS version into the apps | Đưa DS bản mới vào các app |
+
+- **Loop end line**
+  - EN: Updated design system feeds back into Set up and Build
+  - VI: DS đã cập nhật quay lại bước Dựng dự án và Dựng
+- **Claude pill (area 1)**
+  - EN: Runs in Claude Code
+  - VI: Chạy trong Claude Code
+- **Logo note**
+  - EN: Figma, Google Chrome, GitHub and Claude logos belong to their owners and only show which tool a step uses.
+  - VI: Logo Figma, Google Chrome, GitHub và Claude thuộc về chủ sở hữu, chỉ để cho biết bước nào dùng công cụ nào.
 
 ### 3.2 Any design system (wide card)
 
