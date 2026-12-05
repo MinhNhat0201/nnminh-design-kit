@@ -76,9 +76,6 @@ Notes in *[brackets and italics]* describe layout, not page text.
 - **Text**
   - EN: Start anywhere with `brief`. Each step hands its output to the next.
   - VI: Bắt đầu ở đâu cũng được với `brief`. Mỗi bước chuyển kết quả cho bước sau.
-- **Legend (under the text, above the diagram)**
-  - EN: Dashed border: optional or conditional step
-  - VI: Viền nét đứt: bước tuỳ chọn hoặc có điều kiện
 - **Area 1 title and line**
   - EN: Start from scratch. From a requirement to a handoff package, then a checked build
   - VI: Bắt đầu từ đầu. Từ yêu cầu đến gói bàn giao, rồi kiểm tra bản build
