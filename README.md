@@ -6,14 +6,20 @@ The kit works with any DS. Each project points the kit at its DS through `kit.co
 
 A person makes every design decision. The kit does the work, runs the checks and records who decided what, and why.
 
-Website: [nnminh-design-kit.vercel.app](https://nnminh-design-kit.vercel.app) · Repository: `MinhNhat0201/nnminh-design-kit`
+Website: [nnminh-design-kit.vercel.app](https://nnminh-design-kit.vercel.app) · Repository: `nnminh0201/nnminh-design-kit`
 
 ## Install
 
 In Claude Code:
 
 ```
-/plugin marketplace add MinhNhat0201/nnminh-design-kit
+/plugin install kit --marketplace nnminh0201/nnminh-design-kit
+```
+
+On an older Claude Code that does not have `--marketplace`, use two steps:
+
+```
+/plugin marketplace add nnminh0201/nnminh-design-kit
 /plugin install kit@nnminh-design-kit
 ```
 

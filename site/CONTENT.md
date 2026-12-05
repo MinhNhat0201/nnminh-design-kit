@@ -230,7 +230,7 @@ Notes in *[brackets and italics]* describe layout, not page text.
 
 ## 7. Install
 
-*[Centred card with a soft gold glow. Command box with a Copy button, then a gold GitHub button.]*
+*[Centred card with a soft gold glow. One-line command box with a Copy button, a small note for older Claude Code, then a plain (not gold) GitHub button.]*
 
 - **Version pill**
   - EN: Version 0.13.0 · MIT licence
@@ -239,15 +239,17 @@ Notes in *[brackets and italics]* describe layout, not page text.
   - EN: Ready to prototype with your design system?
   - VI: Sẵn sàng dựng prototype với design system của bạn?
 - **Text**
-  - EN: Run these in Claude Code, then call `/kit:<skill>`.
-  - VI: Chạy các lệnh sau trong Claude Code, rồi gọi `/kit:<skill>`.
-- **Commands (same in both languages):**
+  - EN: Run this in Claude Code, then call `/kit:<skill>`.
+  - VI: Chạy lệnh sau trong Claude Code, rồi gọi `/kit:<skill>`.
+- **Command (same in both languages):**
 
   ```
-  /plugin marketplace add MinhNhat0201/nnminh-design-kit
-  /plugin install kit@nnminh-design-kit
+  /plugin install kit --marketplace nnminh0201/nnminh-design-kit
   ```
 
+- **Note for older Claude Code**
+  - EN: Older Claude Code? Run `/plugin marketplace add nnminh0201/nnminh-design-kit`, then `/plugin install kit@nnminh-design-kit`.
+  - VI: Claude Code bản cũ? Chạy `/plugin marketplace add nnminh0201/nnminh-design-kit`, rồi `/plugin install kit@nnminh-design-kit`.
 - **Button (→ GitHub)**
   - EN: View on GitHub
   - VI: Xem trên GitHub
