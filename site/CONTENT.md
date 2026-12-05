@@ -65,7 +65,7 @@ Notes in *[brackets and italics]* describe layout, not page text.
 
 ### 3.1 Skill flow (full-width card)
 
-*[Diagram built in HTML/CSS, no image. Three coloured areas, each with numbered skill cards (duotone icon, skill name, one line). Area 1, orange, "Start from scratch": row one is `brief` → `adopt` → `kickoff` → `define` → `explore` (dashed, "optional") → `prototype` → `validate`; a bent arrow leads to row two: `annotate` → `wireflow` and `mockup` (stacked, both follow `annotate`) → `handoff` → `share`, then a dashed arrow to `verify` (highlighted, tag "After development"). A neutral dashed bar for `context` sits between the areas. Area 2, purple, "Design system loop": `review` → `contribute` → `document` → `sync`, then a line that says the updated DS feeds back. Colours: orange and purple come from `--fm-o` and `--fm-p`, one value for light and one for dark; all text except the number badges is at least 4.5:1. Brand logos in colour, only where the skill really uses the tool: Figma on `adopt`, `document`, `wireflow`, `mockup` and `handoff` (its package has a required link to the Figma board); HTML5, React and Vue on `prototype` (the three stacks); a Markdown icon (Phosphor duotone, not a brand mark) on `annotate` and `handoff` (the spec per unit is Markdown) and Mermaid on `annotate` (flows are also written as Mermaid); Playwright on `validate` and `verify` (the browser engine that runs the checks), Vite on `handoff` (`vite build` makes the single-file build of react and vue apps), a browser (Google Chrome mark) on `validate`, `annotate`, `handoff` (smoke test at three widths), `review` and `verify`; Gmail on `share`; GitHub on `verify` (the developers' build lives in a repository; the mark follows the text colour). Several marks sit side by side on one card. A pill at the right of the area 1 title shows the Claude logo and "Runs in Claude Code". From 1100 px down the cards stack in a grid with no arrows; the numbers give the order.]*
+*[Diagram built in HTML/CSS, no image. Three coloured areas, each with numbered skill cards; a dashed border plus a tag marks a step that can be skipped (`brief`, `explore`, `mockup`, `share`: "optional") or runs only on a condition (`adopt`: "if no DS"; `verify`: "After development"; the whole purple area has a dashed border because it runs only when the design system or local components change) (duotone icon, skill name, one line). Area 1, orange, "Start from scratch": row one is `brief` → `adopt` → `kickoff` → `define` → `explore` (dashed, "optional") → `prototype` → `validate`; a bent arrow leads down to `annotate`, the first card of row two: `annotate` → `wireflow` and `mockup` (stacked, both follow `annotate`) → `handoff` → `share`, then a dashed arrow to `verify` (highlighted, tag "After development"). A neutral dashed bar for `context` sits between the areas. Area 2, purple, "Design system loop": `review` → `contribute` → `document` → `sync`, then a line that says the updated DS feeds back. Colours: orange and purple come from `--fm-o` and `--fm-p`, one value for light and one for dark; all text except the number badges is at least 4.5:1. Brand logos in colour, only where the skill really uses the tool: Figma on `adopt`, `document`, `wireflow`, `mockup` and `handoff` (its package has a required link to the Figma board); HTML5, React and Vue on `prototype` (the three stacks); a Markdown icon (Phosphor duotone, not a brand mark) on `annotate` and `handoff` (the spec per unit is Markdown) and Mermaid on `annotate` (flows are also written as Mermaid); Playwright on `validate` and `verify` (the browser engine that runs the checks), Vite on `handoff` (`vite build` makes the single-file build of react and vue apps), a browser (Google Chrome mark) on `validate`, `annotate`, `handoff` (smoke test at three widths), `review` and `verify`; Gmail on `share`; GitHub on `verify` (the developers' build lives in a repository; the mark follows the text colour). Several marks sit side by side on one card. A pill at the right of the area 1 title shows the Claude logo and "Runs in Claude Code". From 1100 px down the cards stack in a grid with no arrows; the numbers give the order.]*
 
 - **Eyebrow**
   - EN: Skill flow
@@ -76,14 +76,17 @@ Notes in *[brackets and italics]* describe layout, not page text.
 - **Text**
   - EN: Start anywhere with `brief`. Each step hands its output to the next.
   - VI: Bắt đầu ở đâu cũng được với `brief`. Mỗi bước chuyển kết quả cho bước sau.
+- **Legend (under the text, above the diagram)**
+  - EN: Dashed border: optional or conditional step
+  - VI: Viền nét đứt: bước tuỳ chọn hoặc có điều kiện
 - **Area 1 title and line**
   - EN: Start from scratch. From a requirement to a handoff package, then a checked build
   - VI: Bắt đầu từ đầu. Từ yêu cầu đến gói bàn giao, rồi kiểm tra bản build
 
 | # | Skill | EN | VI |
 |---|---|---|---|
-| 1 | `brief` | Routes your request to the right step | Chuyển yêu cầu của bạn tới đúng bước |
-| 2 | `adopt` | Only when no design system exists | Chỉ khi chưa có design system |
+| 1 | `brief` | Routes your request to the right step (tag: optional / tuỳ chọn) | Chuyển yêu cầu của bạn tới đúng bước |
+| 2 | `adopt` | Builds a base design system from a preset (tag: if no DS / nếu chưa có DS) | Dựng design system nền từ một preset |
 | 3 | `kickoff` | Sets up the project, config and stack | Dựng dự án, cấu hình và stack |
 | 4 | `define` | Turns requirements into waves and traceability | Biến yêu cầu thành các đợt và truy vết |
 | 5 | `explore` | Answers open design questions (tag: optional / tuỳ chọn) | Trả lời các câu hỏi thiết kế còn mở |
@@ -91,17 +94,17 @@ Notes in *[brackets and italics]* describe layout, not page text.
 | 7 | `validate` | Checks every screen in the browser | Kiểm tra mọi màn hình trên trình duyệt |
 | 8 | `annotate` | Writes the spec | Viết spec |
 | 9 | `wireflow` | Flow board in Figma | Board luồng trên Figma |
-| 10 | `mockup` | Screens rebuilt in Figma | Màn hình dựng lại trên Figma |
+| 10 | `mockup` | Screens rebuilt in Figma (tag: optional / tuỳ chọn) | Màn hình dựng lại trên Figma |
 | 11 | `handoff` | One zip for BA, QC and developers | Một file zip cho BA, QC và developer |
-| 12 | `share` | Drafts the handoff email in your mail app | Soạn email bàn giao nháp trong ứng dụng mail của bạn |
+| 12 | `share` | Drafts the handoff email in your mail app (tag: optional / tuỳ chọn) | Soạn email bàn giao nháp trong ứng dụng mail của bạn |
 | 13 | `verify` | Checks the developers' build against the approved design (tag: After development / Sau khi phát triển) | So bản developer làm với thiết kế đã duyệt |
 
 - **Context bar**
   - EN: `context`: Project context (goals, decisions, rules) is available across the whole workflow
   - VI: `context`: Ngữ cảnh dự án (mục tiêu, quyết định, quy tắc) dùng được xuyên suốt quy trình
 - **Area 2 title and line**
-  - EN: Design system loop. Keeps the design system current and reusable
-  - VI: Vòng design system. Giữ design system luôn mới và dùng lại được
+  - EN: Design system loop. Runs when the design system or local components change
+  - VI: Vòng design system. Chạy khi design system hoặc component local thay đổi
 
 | # | Skill | EN | VI |
 |---|---|---|---|
