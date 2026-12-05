@@ -9,6 +9,8 @@ Style: one idea per sentence, headlines of eight words or fewer, at most two sho
 
 Notes in *[brackets and italics]* describe layout, not page text.
 
+*[Motion: no copy changes. On load the hero elements blur in and rise in sequence (70 ms apart); blocks inside each section reveal once as they scroll into view (80 ms apart); the Skill flow items reveal in step order. Library: Motion 15.0.1 (`animate` from `motion/mini` and `inView`), self-hosted in `assets/motion-mini.js` (about 9 KB; the rebuild recipe is its first-line comment). It is off for visitors with `prefers-reduced-motion`, and with `?motion=off` in the URL (final state at once, for screenshots and tests). If the file fails to load, all content shows. Print shows everything. Checks: `node tests/site-motion.js`.]*
+
 ---
 
 ## 0. Page meta
