@@ -65,7 +65,7 @@ Notes in *[brackets and italics]* describe layout, not page text.
 
 ### 3.1 Skill flow (full-width card)
 
-*[Diagram built in HTML/CSS, no image. Three coloured areas, each with numbered skill cards (duotone icon, skill name, one line). Area 1, orange, "Start from scratch": row one is `brief` → `adopt` → `kickoff` → `define` → `explore` (dashed, "optional") → `prototype` → `validate`; a bent arrow leads to row two: `annotate` → `wireflow` and `mockup` (stacked, both follow `annotate`) → `handoff` → `share`, then a dashed arrow to `verify` (highlighted, tag "After development"). A neutral dashed bar for `context` sits between the areas. Area 2, purple, "Design system loop": `review` → `contribute` → `document` → `sync`, then a line that says the updated DS feeds back. Colours: orange and purple come from `--fm-o` and `--fm-p`, one value for light and one for dark; all text is at least 4.5:1. Brand logos in colour: Figma on `adopt`, `wireflow` and `mockup` (the steps that use Figma), Google Chrome on `validate`. A small line under the diagram says the logos belong to their owners. From 1100 px down the cards stack in a grid with no arrows; the numbers give the order.]*
+*[Diagram built in HTML/CSS, no image. Three coloured areas, each with numbered skill cards (duotone icon, skill name, one line). Area 1, orange, "Start from scratch": row one is `brief` → `adopt` → `kickoff` → `define` → `explore` (dashed, "optional") → `prototype` → `validate`; a bent arrow leads to row two: `annotate` → `wireflow` and `mockup` (stacked, both follow `annotate`) → `handoff` → `share`, then a dashed arrow to `verify` (highlighted, tag "After development"). A neutral dashed bar for `context` sits between the areas. Area 2, purple, "Design system loop": `review` → `contribute` → `document` → `sync`, then a line that says the updated DS feeds back. Colours: orange and purple come from `--fm-o` and `--fm-p`, one value for light and one for dark; all text is at least 4.5:1. Brand logos in colour: Figma on `adopt`, `wireflow` and `mockup` (the steps that use Figma), Google Chrome on `validate`, GitHub on `verify` (the developers' build lives in a repository; the mark follows the text colour). A pill at the right of the area 1 title shows the Claude logo and "Runs in Claude Code". A small line under the diagram says the logos belong to their owners. From 1100 px down the cards stack in a grid with no arrows; the numbers give the order.]*
 
 - **Eyebrow**
   - EN: Skill flow
@@ -113,9 +113,12 @@ Notes in *[brackets and italics]* describe layout, not page text.
 - **Loop end line**
   - EN: Updated design system feeds back into Set up and Build
   - VI: DS đã cập nhật quay lại bước Dựng dự án và Dựng
+- **Claude pill (area 1)**
+  - EN: Runs in Claude Code
+  - VI: Chạy trong Claude Code
 - **Logo note**
-  - EN: Figma and Google Chrome logos belong to their owners and only show which tool a step uses.
-  - VI: Logo Figma và Google Chrome thuộc về chủ sở hữu, chỉ để cho biết bước nào dùng công cụ nào.
+  - EN: Figma, Google Chrome, GitHub and Claude logos belong to their owners and only show which tool a step uses.
+  - VI: Logo Figma, Google Chrome, GitHub và Claude thuộc về chủ sở hữu, chỉ để cho biết bước nào dùng công cụ nào.
 
 ### 3.2 Any design system (wide card)
 
